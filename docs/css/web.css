@@ -1,4 +1,15 @@
 /* Ajustes del portal estatico (GitHub Pages) sobre portal.css de la app Flask. */
+/* Misma barra azul de la app original (static/css/estilos.css:322-330):
+   sin este fondo, las letras blancas quedaban sobre el gris del fondo. */
+.navbar-gestion {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    min-height: 76px;
+    padding: 0.55rem 0;
+    background: linear-gradient(110deg, #123d67 0%, #145b83 58%, #167a85 100%);
+    box-shadow: 0 4px 18px rgba(17, 47, 74, 0.18);
+}
 .navbar-gestion .navbar-brand { color: #fff; }
 .navbar-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 12px; background: #fff; padding: 4px; }
 .navbar-brand-copy { display: flex; flex-direction: column; line-height: 1.15; }

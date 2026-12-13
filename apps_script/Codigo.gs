@@ -1,40 +1,65 @@
 /**
- * Conector movil <-> Google Sheet del Centro (Google Apps Script, gratis).
+ * Conector movil <-> Google Sheet del Centro (Google Apps Script, gratis). v2
  *
- * Instalacion (una sola vez, en la cuenta duena del Sheet):
- * 1. Abrir el Google Sheet de gestion -> Extension -> Apps Script.
- * 2. Borrar el codigo que haya y pegar TODO este archivo.
- * 3. Cambiar CLAVE_ADMIN por una clave larga (la misma que se escribe en docs/admin.html).
- * 4. Implementar -> Nueva implementacion -> Aplicacion web:
- *      - Descripcion: Centro administracion
- *      - Ejecutar como: Yo
- *      - Quien tiene acceso: Cualquiera
- *    -> Implementar (autorizar el acceso a la planilla) -> copiar la URL /exec.
- * 5. Pegar esa URL en docs/js/admin.js (CONFIG.endpoint) y subir con git push.
+ * Instalacion (una sola vez, con la cuenta duena de la planilla de gestion):
+ * 1. Abrir la planilla de gestion (la que tiene socios, cobro_cuotas, etc.).
+ * 2. Extension -> Apps Script. Borrar lo que haya y pegar TODO este archivo.
+ * 3. En las dos constantes de abajo:
+ *      - CLAVE_ADMIN: una clave larga (la misma que se escribe en el celular).
+ *      - ID_PLANILLA: el codigo entre "/d/" y "/edit" en la URL de la planilla
+ *        de gestion. Ej.: docs.google.com/spreadsheets/d/ESTE-CODIGO/edit
+ *    (Con el ID, el script escribe SIEMPRE en esa planilla, aunque el proyecto
+ *     se haya creado desde otra hoja vacia.)
+ * 4. Implementar -> Administrar implementaciones -> Nueva implementacion ->
+ *    Aplicacion web: Ejecutar como Yo, Acceso Cualquiera -> Implementar ->
+ *    autorizar -> la URL /exec va en docs/js/admin.js (CONFIG.endpoint).
+ *    Si ya existia una implementacion, usar "Nueva version" con la misma URL.
  *
- * Recibe cargas desde docs/admin.html (celular) y agrega filas a:
- *  - cobro_cuotas     (con su movimiento de Ingreso asociado en caja)
- *  - movimientos_caja (ingresos/egresos manuales)
+ * Diagnostico: abrir en el navegador la URL /exec?diag=1 muestra a que
+ * planilla esta apuntando y que pestanas tiene.
+ *
+ * Recibe cargas desde docs/admin.html y agrega filas a cobro_cuotas
+ * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
 const CLAVE_ADMIN = "CAMBIAR-ESTA-CLAVE-LARGA";
+const ID_PLANILLA = ""; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit)
 
-function doGet() {
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (p.diag) {
+    try {
+      const planilla = _planilla();
+      const pestanas = planilla.getSheets().map(function (h) { return h.getName(); });
+      return ContentService.createTextOutput(
+        "OK\nPlanilla: " + planilla.getName() + "\nPestanas: " + pestanas.join(", "));
+    } catch (err) {
+      return ContentService.createTextOutput("ERROR: " + err);
+    }
+  }
+  if (p.callback && p.tipo_form) {
+    const resultado = _ejecutarSeguro(p);
+    return _jsonp(p.callback, resultado);
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
 function doPost(e) {
+  const p = (e && e.parameter) || {};
+  return _json(_ejecutarSeguro(p));
+}
+
+function _ejecutarSeguro(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const p = e && e.parameter ? e.parameter : {};
     if (!p.clave || p.clave !== CLAVE_ADMIN) {
-      return _json({ ok: false, error: "Clave incorrecta" });
+      return { ok: false, error: "Clave incorrecta" };
     }
-    if (p.tipo_form === "cuota") return _json(_cargarCuota(p));
-    if (p.tipo_form === "movimiento") return _json(_cargarMovimiento(p));
-    return _json({ ok: false, error: "Falta tipo_form" });
+    if (p.tipo_form === "cuota") return _cargarCuota(p);
+    if (p.tipo_form === "movimiento") return _cargarMovimiento(p);
+    return { ok: false, error: "Falta tipo_form" };
   } catch (err) {
-    return _json({ ok: false, error: String(err) });
+    return { ok: false, error: String(err) };
   } finally {
     lock.releaseLock();
   }
@@ -45,9 +70,32 @@ function _json(objeto) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function _jsonp(callback, objeto) {
+  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(callback || "")) {
+    return _json({ ok: false, error: "callback invalido" });
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(objeto) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+function _planilla() {
+  if (ID_PLANILLA) return SpreadsheetApp.openById(ID_PLANILLA);
+  const activa = SpreadsheetApp.getActiveSpreadsheet();
+  if (!activa) {
+    throw new Error("Este script no esta vinculado a ninguna planilla. "
+      + "Pega el ID_PLANILLA de la planilla de gestion en el codigo.");
+  }
+  return activa;
+}
+
 function _hoja(nombre) {
-  const hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nombre);
-  if (!hoja) throw new Error("No existe la pestana " + nombre);
+  const planilla = _planilla();
+  const hoja = planilla.getSheetByName(nombre);
+  if (!hoja) {
+    const pestanas = planilla.getSheets().map(function (h) { return h.getName(); });
+    throw new Error("No existe la pestana " + nombre + " en la planilla '"
+      + planilla.getName() + "'. Pestanas actuales: " + pestanas.join(", "));
+  }
   return hoja;
 }
 

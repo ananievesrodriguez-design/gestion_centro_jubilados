@@ -97,7 +97,11 @@ Puesta en marcha (una sola vez, con la cuenta dueña del Sheet):
 1. En el Sheet: **Extensiones → Apps Script**, borrar lo que haya y pegar
    `apps_script/Codigo.gs` completo.
 2. Cambiar `CLAVE_ADMIN` por una clave larga (la misma que se escribe en el
-   formulario del celular; tildar "Recordar" para no tipearla cada vez).
+   formulario del celular; tildar "Recordar" para no tipearla cada vez) y
+   completar `ID_PLANILLA` con el código de la URL de la planilla de gestión
+   (entre `/d/` y `/edit`): así el script escribe siempre ahí, aunque el
+   proyecto se haya creado desde otra hoja. Verificación: abrir la URL
+   `/exec?diag=1` debe mostrar el nombre de la planilla y sus pestañas.
 3. **Implementar → Nueva implementación → Aplicación web**: Ejecutar como
    *Yo*, Acceso *Cualquiera* → Implementar → autorizar → copiar la URL `/exec`.
 4. Pegar esa URL en `docs/js/admin.js` (`CONFIG.endpoint`), commit y `git push`.

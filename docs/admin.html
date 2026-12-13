@@ -147,7 +147,7 @@
         <summary>¿Cómo se conecta esto con mi Google Sheet?</summary>
         <ol>
             <li>En el Sheet: <strong>Extensiones → Apps Script</strong>, borrá lo que haya y pegá el código de <code>apps_script/Codigo.gs</code> de la carpeta del proyecto.</li>
-            <li>Cambiá la clave en <code>const CLAVE_ADMIN</code> (la misma que vas a escribir en el campo Clave acá).</li>
+            <li>Cambiá la clave en <code>const CLAVE_ADMIN</code> (la misma que vas a escribir en el campo Clave acá) y completá <code>ID_PLANILLA</code> con el código de la URL de tu planilla de gestión (entre <code>/d/</code> y <code>/edit</code>). Así escribe siempre en la planilla correcta. Para verificar: agregá <code>?diag=1</code> a la URL <code>/exec</code> y debe mostrar tu planilla con sus pestañas.</li>
             <li><strong>Implementar → Nueva implementación → Aplicación web</strong>: Ejecutar como <em>Yo</em>, Acceso <em>Cualquiera</em> → Implementar → copiar la URL.</li>
             <li>Pegá esa URL en <code>docs/js/admin.js</code> en <code>endpoint:</code>, subilo con <code>git push</code> y listo. Probá con una carga y revisá que aparezca la fila en el Sheet.</li>
         </ol>
@@ -155,6 +155,6 @@
     </details>
 </main>
 
-<script src="js/admin.js?v=2"></script>
+<script src="js/admin.js?v=3"></script>
 </body>
 </html>

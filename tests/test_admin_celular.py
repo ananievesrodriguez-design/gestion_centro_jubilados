@@ -23,11 +23,16 @@ class TestAdminCelular(unittest.TestCase):
             self.assertIn(pestana, gs)
         self.assertIn("CLAVE_ADMIN", gs)
         self.assertIn("doPost", gs)
+        # v2: planilla por ID explicito + diagnostico (evita escribir en una hoja vacia)
+        self.assertIn("ID_PLANILLA", gs)
+        self.assertIn("openById", gs)
+        self.assertIn("diag", gs)
+        self.assertIn("_jsonp", gs)
 
     def test_endpoint_configurable_en_admin_js(self):
         js = leer("docs/js/admin.js")
         self.assertIn("endpoint:", js)
-        self.assertIn("no-cors", js)
+        self.assertIn("enviarPorJsonp", js)  # lee la respuesta real de Apps Script
 
     def test_portal_enlaza_a_la_administracion(self):
         self.assertIn('href="admin.html"', leer("docs/index.html"))

@@ -117,6 +117,23 @@ function mostrarEstado(texto, tipo) {
     caja.textContent = texto;
     caja.className = `estado-envio ${tipo || ""}`;
 }
+/* Apps Script no manda cabeceras CORS: se envia por JSONP (<script>) para poder
+   leer la respuesta real {ok:true} o {ok:false, error:"..."} del conector. */
+function enviarPorJsonp(form, clave) {
+    return new Promise((resolve, reject) => {
+        const nombreCallback = `centroCb${Date.now()}`;
+        const script = document.createElement("script");
+        const limpiar = () => { delete window[nombreCallback]; script.remove(); };
+        const timer = setTimeout(() => { limpiar(); reject(new Error("timeout")); }, 25000);
+        window[nombreCallback] = (resultado) => { clearTimeout(timer); limpiar(); resolve(resultado); };
+        script.onerror = () => { clearTimeout(timer); limpiar(); reject(new Error("error de red")); };
+        const params = new URLSearchParams(new FormData(form));
+        params.set("clave", clave);
+        params.set("callback", nombreCallback);
+        script.src = `${CONFIG.endpoint}?${params.toString()}`;
+        document.body.appendChild(script);
+    });
+}
 async function enviarFormulario(form) {
     const clave = claveCompleta(form);
     if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return false; }
@@ -128,13 +145,14 @@ async function enviarFormulario(form) {
     boton.disabled = true;
     mostrarEstado("Guardando en la planilla…", "");
     try {
-        const cuerpo = new FormData(form);
-        cuerpo.set("clave", clave);
-        // Apps Script no envia cabeceras CORS: con no-cors el navegador manda los
-        // datos igual (respuesta opaca). El registro queda en el Sheet; verificarlo alla.
-        await fetch(CONFIG.endpoint, {method: "POST", mode: "no-cors", body: cuerpo});
-        mostrarEstado("✅ Enviado. Revisá en unos segundos que la fila aparezca en tu Google Sheet.", "ok");
-        return true;
+        const resultado = await enviarPorJsonp(form, clave);
+        if (resultado && resultado.ok) {
+            mostrarEstado("✅ Guardado en la planilla. Podés seguir cargando.", "ok");
+            return true;
+        }
+        const detalle = (resultado && resultado.error) || "sin respuesta del conector";
+        mostrarEstado(`❌ No se guardó: ${detalle}. Revisá la clave y volvé a intentar.`, "error");
+        return false;
     } catch (error) {
         mostrarEstado("No se pudo enviar (¿sin conexión?). Probá de nuevo.", "error");
         return false;

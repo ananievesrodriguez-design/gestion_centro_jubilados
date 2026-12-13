@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Administración — Centro de Jubilados El Alto</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css?v=1">
+</head>
+<body>
+<header class="admin-topbar">
+    <a href="index.html" class="admin-volver" aria-label="Volver al portal">← Portal</a>
+    <h1>Administración</h1>
+    <p>Cargar cuotas e ingresos/egresos desde el celular</p>
+</header>
+
+<main class="admin-main">
+    <div id="avisoConfig" class="alert alert-warning" role="alert"></div>
+
+    <div class="segmented" role="tablist" aria-label="Tipo de carga">
+        <button type="button" id="tabCuota" class="segmented-btn activa" aria-selected="true">💵 Cuota</button>
+        <button type="button" id="tabMovimiento" class="segmented-btn" aria-selected="false">🧾 Ingreso / Egreso</button>
+    </div>
+
+    <!-- ============ CUOTA ============ -->
+    <form id="formCuota" novalidate>
+        <input type="hidden" name="tipo_form" value="cuota">
+        <div class="campo">
+            <label for="socioBusqueda">Socio (buscá por número o nombre)</label>
+            <input type="text" id="socioBusqueda" name="socio_texto" list="sociosLista"
+                   placeholder="Ej.: 1 o Eusebia" autocomplete="off" required>
+            <datalist id="sociosLista"></datalist>
+            <input type="hidden" id="socioNro" name="nro_socio">
+            <p class="seleccionado" id="socioSeleccionado" aria-live="polite"></p>
+        </div>
+        <div class="fila-2">
+            <div class="campo">
+                <label for="cuotaFecha">Fecha del cobro</label>
+                <input type="date" id="cuotaFecha" name="fecha" required>
+            </div>
+            <div class="campo">
+                <label for="cuotaMetodo">Método de pago</label>
+                <select id="cuotaMetodo" name="metodo_pago">
+                    <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Otro</option>
+                </select>
+            </div>
+        </div>
+        <div class="campo">
+            <label for="cuotaTipoConcepto">Concepto</label>
+            <select id="cuotaTipoConcepto" name="tipo_concepto">
+                <option value="Cuota Social" data-monto="2000">Cuota mensual</option>
+                <option value="cuota_semestral" data-monto="12000">Cuota semestral (6 meses)</option>
+                <option value="cuota_personalizada" data-monto="2000">Cuota personalizada / otro período</option>
+                <option value="inscripcion" data-monto="2000">Inscripción</option>
+            </select>
+        </div>
+        <div class="fila-2">
+            <div class="campo">
+                <label for="cuotaMes">Mes</label>
+                <select id="cuotaMes" name="mes"></select>
+            </div>
+            <div class="campo">
+                <label for="cuotaAnio">Año</label>
+                <input type="number" id="cuotaAnio" name="anio" inputmode="numeric" required>
+            </div>
+        </div>
+        <div class="campo">
+            <label for="cuotaPeriodo">Período (se arma solo, podés editarlo)</label>
+            <input type="text" id="cuotaPeriodo" name="periodo">
+        </div>
+        <div class="fila-2">
+            <div class="campo">
+                <label for="cuotaMonto">Monto ($)</label>
+                <input type="number" id="cuotaMonto" name="monto" inputmode="decimal" min="1" step="0.01" required>
+            </div>
+            <div class="campo">
+                <label for="cuotaRecibo">N° de recibo (opcional)</label>
+                <input type="text" id="cuotaRecibo" name="nro_recibo" autocomplete="off">
+            </div>
+        </div>
+        <div class="campo">
+            <label for="cuotaObs">Observaciones (opcional)</label>
+            <input type="text" id="cuotaObs" name="observaciones" autocomplete="off">
+        </div>
+        <div class="campo clave-campo"></div>
+        <button type="submit" class="btn-guardar">💵 Guardar cuota en la planilla</button>
+    </form>
+
+    <!-- ============ INGRESO / EGRESO ============ -->
+    <form id="formMovimiento" novalidate hidden>
+        <input type="hidden" name="tipo_form" value="movimiento">
+        <div class="segmented" role="tablist" aria-label="Tipo de movimiento">
+            <button type="button" id="tabIngreso" class="segmented-btn activa">⬆ Ingreso</button>
+            <button type="button" id="tabEgreso" class="segmented-btn">⬇ Egreso</button>
+        </div>
+        <input type="hidden" id="movTipo" name="tipo" value="Ingreso">
+        <div class="fila-2">
+            <div class="campo">
+                <label for="movFecha">Fecha</label>
+                <input type="date" id="movFecha" name="fecha" required>
+            </div>
+            <div class="campo">
+                <label for="movMetodo">Método</label>
+                <select id="movMetodo" name="metodo">
+                    <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Otro</option>
+                </select>
+            </div>
+        </div>
+        <div class="campo">
+            <label for="movCategoria">Categoría</label>
+            <select id="movCategoria" name="categoria">
+                <option>Cuota Social</option><option>Varios</option><option>Servicios</option>
+                <option>Eventos / Agasajos</option><option>Inscripción</option><option>Mantenimiento / Refacciones</option>
+                <option>Gastos Operativos</option><option>Otro</option>
+            </select>
+        </div>
+        <div class="campo">
+            <label for="movConcepto">Concepto</label>
+            <input type="text" id="movConcepto" name="concepto" placeholder="Ej.: Pago de luz, alquiler salón…" required>
+        </div>
+        <div class="fila-2">
+            <div class="campo">
+                <label for="movMonto">Monto ($)</label>
+                <input type="number" id="movMonto" name="monto" inputmode="decimal" min="0.01" step="0.01" required>
+            </div>
+            <div class="campo">
+                <label for="movComprobante">Comprobante (opcional)</label>
+                <input type="text" id="movComprobante" name="comprobante" autocomplete="off">
+            </div>
+        </div>
+        <div class="campo">
+            <label for="movInterviene">Interviene (opcional)</label>
+            <input type="text" id="movInterviene" name="interviene" autocomplete="off">
+        </div>
+        <div class="campo">
+            <label for="movObs">Observaciones (opcional)</label>
+            <input type="text" id="movObs" name="observaciones" autocomplete="off">
+        </div>
+        <div class="campo clave-campo"></div>
+        <button type="submit" class="btn-guardar">🧾 Guardar movimiento en la planilla</button>
+    </form>
+
+    <div id="estadoEnvio" class="estado-envio" role="status" aria-live="polite"></div>
+
+    <details class="ayuda">
+        <summary>¿Cómo se conecta esto con mi Google Sheet?</summary>
+        <ol>
+            <li>En el Sheet: <strong>Extensiones → Apps Script</strong>, borrá lo que haya y pegá el código de <code>apps_script/Codigo.gs</code> de la carpeta del proyecto.</li>
+            <li>Cambiá la clave en <code>const CLAVE_ADMIN</code> (la misma que vas a escribir en el campo Clave acá).</li>
+            <li><strong>Implementar → Nueva implementación → Aplicación web</strong>: Ejecutar como <em>Yo</em>, Acceso <em>Cualquiera</em> → Implementar → copiar la URL.</li>
+            <li>Pegá esa URL en <code>docs/js/admin.js</code> en <code>endpoint:</code>, subilo con <code>git push</code> y listo. Probá con una carga y revisá que aparezca la fila en el Sheet.</li>
+        </ol>
+        <p>Esta clave es una cerradura simple para uso en el campo: quien tenga la URL y la clave puede cargar filas. Úsenla solo en los celulares de sede y revisen el Sheet.</p>
+    </details>
+</main>
+
+<script src="js/admin.js?v=1"></script>
+</body>
+</html>

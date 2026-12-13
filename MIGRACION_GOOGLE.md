@@ -84,9 +84,36 @@ Todo se carga en el Google Sheet. Cada pestaña es una tabla:
 > base vieja con `1_exportar_desde_supabase.bat` (necesita el `.env` y que
 > Supabase esté despierto).
 
+## Administración desde el celular (`admin.html`)
+
+Formulario móvil simple en `docs/admin.html` (enlace "Administración (sede)" en el pie del portal):
+carga cuotas (busca el socio, fecha, período, monto, método) e ingresos/egresos
+sin tocar el Sheet a mano. Escribe directo en el Google Sheet mediante un
+mini-servidor gratuito de Google (Apps Script), porque GitHub Pages no ejecuta
+Python ni código de servidor.
+
+Puesta en marcha (una sola vez, con la cuenta dueña del Sheet):
+
+1. En el Sheet: **Extensiones → Apps Script**, borrar lo que haya y pegar
+   `apps_script/Codigo.gs` completo.
+2. Cambiar `CLAVE_ADMIN` por una clave larga (la misma que se escribe en el
+   formulario del celular; tildar "Recordar" para no tipearla cada vez).
+3. **Implementar → Nueva implementación → Aplicación web**: Ejecutar como
+   *Yo*, Acceso *Cualquiera* → Implementar → autorizar → copiar la URL `/exec`.
+4. Pegar esa URL en `docs/js/admin.js` (`CONFIG.endpoint`), commit y `git push`.
+5. Probar una carga y verificar que la fila aparezca en `cobro_cuotas` /
+   `movimientos_caja`. Cada cuota también genera su movimiento de Ingreso en caja
+   (como hacía la app original).
+
+Seguridad: es una cerradura simple para uso en el campo (la URL y la clave
+quedan en el código del formulario). Usarla solo en celulares de sede, con una
+clave larga, y revisar periódicamente el historial del Sheet.
+
 ## Limitaciones aceptadas
 
-- Sin login propio: la seguridad es el permiso de Google sobre el Sheet.
+- Sin login propio complejo: la edición directa del Sheet es por permisos de
+  Google; el formulario móvil (`admin.html`) usa una clave simple compartida
+  de sede (ver sección anterior).
 - Sin cobro rápido online de cobradores: los cobros los carga sede en el Sheet.
 - Sin WhatsApp automático.
 - La consulta pública muestra estado y períodos, nunca DNI/teléfono/monto.

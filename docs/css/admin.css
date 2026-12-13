@@ -1,0 +1,38 @@
+/* Administracion movil: grande, simple, para cargar en el campo desde el celular. */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #f3f6f8; color: #17324d; font-size: 17px; }
+.admin-topbar {
+  background: linear-gradient(110deg, #123d67 0%, #145b83 58%, #167a85 100%);
+  color: #fff; padding: 1rem 1.1rem 1.2rem; position: sticky; top: 0; z-index: 10;
+  box-shadow: 0 4px 18px rgba(17,47,74,.18);
+}
+.admin-topbar h1 { margin: .45rem 0 .15rem; font-size: 1.45rem; }
+.admin-topbar p { margin: 0; color: rgba(255,255,255,.82); font-size: .95rem; }
+.admin-volver { color: #fff; font-weight: 700; text-decoration: none; }
+.admin-main { max-width: 640px; margin: 0 auto; padding: 1rem; }
+.segmented { display: flex; gap: .5rem; margin: .8rem 0 1rem; }
+.segmented-btn { flex: 1; min-height: 56px; border-radius: 14px; border: 2px solid #ccd8e0;
+  background: #fff; font-size: 1.05rem; font-weight: 700; color: #145b83; cursor: pointer; }
+.segmented-btn.activa { background: #145b83; border-color: #145b83; color: #fff; }
+.campo { margin-bottom: .95rem; display: block; }
+.campo label { display: block; font-weight: 700; margin-bottom: .35rem; }
+.campo input, .campo select { width: 100%; min-height: 56px; font-size: 1.1rem;
+  padding: .6rem .8rem; border: 2px solid #ccd8e0; border-radius: 12px; background: #fff; color: #17324d; }
+.campo input:focus, .campo select:focus { outline: 3px solid #e3a72f; outline-offset: 1px; border-color: #145b83; }
+.fila-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.seleccionado { margin: .35rem 0 0; color: #24734f; font-weight: 700; min-height: 1.2em; }
+.btn-guardar { width: 100%; min-height: 62px; border: 0; border-radius: 14px; margin-top: .4rem;
+  background: #24734f; color: #fff; font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+.btn-guardar:active { transform: translateY(1px); }
+.btn-guardar:disabled { opacity: .55; }
+.check-clave { display: flex; align-items: center; gap: .5rem; font-weight: 400; margin-top: .4rem; }
+.check-clave input { width: 22px; height: 22px; min-height: auto; }
+.estado-envio { margin-top: 1rem; font-weight: 700; }
+.estado-envio.ok { color: #24734f; }
+.estado-envio.error { color: #b3261e; }
+.alert { border-radius: 12px; padding: .8rem 1rem; margin-bottom: .5rem; }
+.alert-warning { background: #fff5df; border: 1px solid #f0dfb8; color: #7a5205; }
+.ayuda { margin-top: 1.6rem; background: #fff; border: 1px solid #e4ebef; border-radius: 14px; padding: .9rem 1.1rem; }
+.ayuda summary { font-weight: 800; cursor: pointer; }
+.ayuda code { background: #edf4f6; padding: .1rem .35rem; border-radius: 6px; }

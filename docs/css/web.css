@@ -1,0 +1,12 @@
+/* Ajustes del portal estatico (GitHub Pages) sobre portal.css de la app Flask. */
+.navbar-gestion .navbar-brand { color: #fff; }
+.navbar-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 12px; background: #fff; padding: 4px; }
+.navbar-brand-copy { display: flex; flex-direction: column; line-height: 1.15; }
+.navbar-brand-copy small { color: rgba(255,255,255,.75); font-weight: 400; }
+.img-fluid-novedad { width: 100%; object-fit: cover; border-radius: 11px; }
+.edad-badge { display: inline-block; background: #fff5df; color: #a56a13; border: 1px solid #f0dfb8;
+  border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; font-weight: 700; }
+.estado-al_dia { background: #24734f; }
+.estado-debe { background: #b7791f; }
+.estado-sin_pagos { background: #617488; }
+.estado-vitalicio { background: #167a85; }

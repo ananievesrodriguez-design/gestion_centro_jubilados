@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal del Socio - Centro de Jubilados y Pensionados Nacionales El Alto</title>
+    <meta name="description" content="Portal público del Centro de Jubilados: novedades, cumpleaños, consulta de cuotas y documentos oficiales.">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/portal.css">
+    <link rel="stylesheet" href="css/web.css">
+</head>
+<body class="bg-light portal-body">
+<div class="portal-page">
+    <header class="portal-topbar">
+        <nav class="navbar navbar-expand-xl navbar-dark navbar-gestion no-print mb-4" aria-label="Secciones del portal">
+            <div class="container-fluid px-4">
+                <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+                    <img id="logoBrand" alt="Logo del Centro" class="navbar-logo" hidden>
+                    <span class="navbar-brand-copy">
+                        <strong id="brandNombre">Centro de Jubilados</strong>
+                        <small>Portal del Socio</small>
+                    </span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenuPortal"
+                        aria-controls="navMenuPortal" aria-expanded="false" aria-label="Navegación">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navMenuPortal">
+                    <ul class="navbar-nav me-auto my-2 my-xl-0">
+                        <li class="nav-item"><a class="nav-link fw-bold text-white" href="#seccionCumpleHoy"><i class="fas fa-cake-candles me-2" aria-hidden="true"></i><span>Cumpleaños</span></a></li>
+                        <li class="nav-item"><a class="nav-link fw-bold text-white" href="#seccionNovedades"><i class="fas fa-bullhorn me-2" aria-hidden="true"></i><span>Novedades</span></a></li>
+                        <li class="nav-item"><a class="nav-link fw-bold text-white" href="#seccionConsulta"><i class="fas fa-receipt me-2" aria-hidden="true"></i><span>Consulta de cuotas</span></a></li>
+                        <li class="nav-item"><a class="nav-link fw-bold text-white" href="#seccionDocumentos"><i class="fas fa-folder-open me-2" aria-hidden="true"></i><span>Documentos</span></a></li>
+                        <li class="nav-item"><a class="nav-link fw-bold text-white" href="#seccionFotos"><i class="fas fa-images me-2" aria-hidden="true"></i><span>Galería de fotos</span></a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="portal-container portal-content">
+        <section class="portal-welcome" aria-labelledby="portalWelcomeTitle">
+            <div>
+                <p class="portal-eyebrow text-uppercase">Estamos para acompañarte</p>
+                <h2 id="portalWelcomeTitle">Bienvenido/a al Portal del Socio</h2>
+                <p>Encontrá los avisos del Centro y consultá tus cuotas en forma sencilla.</p>
+            </div>
+            <div class="portal-welcome-mark" aria-hidden="true"><i class="fas fa-heart"></i></div>
+        </section>
+
+        <div id="seccionCumpleHoy" class="portal-section mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="portal-section-heading">
+                    <span class="portal-section-icon portal-section-icon-warm"><i class="fas fa-cake-candles" aria-hidden="true"></i></span>
+                    <div><p class="portal-eyebrow">Celebramos en comunidad</p><h3 class="fw-bold text-dark mb-0">Cumpleaños de hoy <span class="text-muted" id="hoyFecha"></span></h3></div>
+                </div>
+                <span class="badge bg-success fs-6" id="cumpleHoyCount"></span>
+            </div>
+            <div id="cumpleHoy"></div>
+        </div>
+
+        <div id="seccionNovedades" class="portal-section mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="portal-section-heading">
+                    <span class="portal-section-icon"><i class="fas fa-bullhorn" aria-hidden="true"></i></span>
+                    <div><p class="portal-eyebrow">Al día con el centro</p><h3 class="fw-bold text-dark mb-0">Novedades y comunicados</h3></div>
+                </div>
+                <span class="badge bg-primary fs-6" id="novedadesCount"></span>
+            </div>
+            <div id="novedades"></div>
+        </div>
+
+        <section id="seccionConsulta" class="portal-section portal-consulta mb-4" aria-labelledby="consultaTitle">
+            <div class="card card-amigable border-0 bg-white p-4 mb-4">
+                <div class="text-center mb-3">
+                    <h3 id="consultaTitle" class="fw-bold text-dark mb-2">Consulta de Estado y cuotas</h3>
+                    <p id="consultaInstructions" class="portal-consulta-instrucciones mb-0">
+                        Escribí tu DNI o número de socio en el recuadro y tocá «Consultar».
+                        Solo se muestra si estás al día o debés, y tus últimos períodos pagos.
+                    </p>
+                </div>
+                <form id="formConsulta" role="search" aria-label="Consulta de cuotas" class="mt-2">
+                    <div class="portal-consulta-form">
+                        <label class="form-label fw-bold" for="criterioSocio">DNI o número de socio</label>
+                        <input type="text" inputmode="numeric" name="criterio" id="criterioSocio"
+                               class="form-control input-grande" placeholder="Por ejemplo: 12345678"
+                               autocomplete="off" aria-describedby="consultaInstructions" required>
+                        <button class="btn btn-primary btn-grande fw-bold w-100 mt-3" type="submit">Consultar cuotas</button>
+                    </div>
+                </form>
+            </div>
+            <div id="resultadoConsulta" aria-live="polite"></div>
+        </section>
+
+        <section class="portal-section mb-4" aria-labelledby="informacionUtilTitle">
+            <div class="portal-section-heading mb-3">
+                <div><p class="portal-eyebrow">Te esperamos</p><h3 id="informacionUtilTitle">Información útil</h3></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="card card-amigable h-100"><div class="card-body d-flex align-items-start gap-3">
+                        <i class="fas fa-clock portal-section-icon portal-section-icon-warm" aria-hidden="true"></i>
+                        <div><h4 class="h6 fw-bold">Horario de atención</h4>
+                        <p class="text-muted mb-0">Lunes a Viernes en la sede social para cobro de cuotas y trámites.</p></div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card card-amigable h-100"><div class="card-body d-flex align-items-start gap-3">
+                        <i class="fas fa-location-dot portal-section-icon" aria-hidden="true"></i>
+                        <div><h4 class="h6 fw-bold">Sede social</h4>
+                        <p class="text-muted mb-0" id="sedeTexto">Consultá en secretaría</p></div>
+                    </div></div>
+                </div>
+            </div>
+        </section>
+
+        <div class="portal-section mt-5">
+            <div class="portal-section-heading mb-3">
+                <span class="portal-section-icon portal-section-icon-warm"><i class="fas fa-calendar-days" aria-hidden="true"></i></span>
+                <div><p class="portal-eyebrow">Agenda de la comunidad</p><h3 class="fw-bold text-dark mb-0">Cumpleaños de este mes <span class="text-muted" id="mesNombre"></span></h3></div>
+            </div>
+            <div id="cumpleMes"></div>
+        </div>
+
+        <div id="seccionDocumentos" class="portal-section mt-5">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="portal-section-heading">
+                    <span class="portal-section-icon"><i class="fas fa-folder-open" aria-hidden="true"></i></span>
+                    <div><p class="portal-eyebrow">Información institucional</p><h3 class="fw-bold text-dark mb-0">Documentos oficiales</h3></div>
+                </div>
+            </div>
+            <div class="row g-3" id="documentos"></div>
+        </div>
+
+        <div id="seccionFotos" class="portal-section mt-5">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="portal-section-heading">
+                    <span class="portal-section-icon"><i class="fas fa-images" aria-hidden="true"></i></span>
+                    <div><p class="portal-eyebrow">Momentos compartidos</p><h3 class="fw-bold text-dark mb-0">Galería de fotos</h3></div>
+                </div>
+                <span class="badge bg-info fs-6" id="fotosCount"></span>
+            </div>
+            <div id="galeria"></div>
+        </div>
+
+        <section id="seccionAutoridades" class="portal-section mt-5" aria-labelledby="autoridadesTitle">
+            <div class="portal-section-heading mb-3">
+                <div><p class="portal-eyebrow">Quiénes nos representan</p><h3 id="autoridadesTitle">Comisión Directiva</h3></div>
+            </div>
+            <div class="row g-3" id="comision"></div>
+        </section>
+    </div>
+</div>
+
+<footer class="footer-institucional portal-footer">
+    <div class="container">
+        <p class="mb-1 fw-bold text-dark" id="footerNombre">Centro de Jubilados y Pensionados Nacionales El Alto</p>
+        <p class="mb-0 text-muted small">Sistema de Gestión y Servicios al Afiliado</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/portal.js"></script>
+</body>
+</html>

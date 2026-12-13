@@ -37,3 +37,10 @@ __pycache__/
 static/documentos/*
 static/fotos_portal/*
 static/img/novedades/*
+
+# Migracion a Google Sheets / GitHub Pages (ver MIGRACION_GOOGLE.md)
+# Los Excel con datos de socios NUNCA van a GitHub: quedan locales / en Drive privado.
+exportacion/
+*.xlsx
+# docs/datos.json si se versiona: es la version publica y sanitizada (sin DNI/telefonos/montos).
+!docs/datos.json

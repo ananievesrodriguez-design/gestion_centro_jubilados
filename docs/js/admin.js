@@ -4,7 +4,7 @@
    el formulario valida localmente pero NO guarda nada. */
 "use strict";
 const CONFIG = {
-    endpoint: "https://script.google.com/macros/s/AKfycbyeLGxr9QlL-0-Ti1BLLnLhVCx2SyhIMVnGa5uwxl1kACTjOBTrmWtZA5I9iAFoEyDklA/exec", //borra endpoint vacío. URL de implementacion de Apps Script (protegida por CLAVE_ADMIN en el Sheet)
+    endpoint: "https://script.google.com/macros/s/AKfycbzfU_BxUU7tgeovBkrq23Iy5Ue4DlDUQv9TfSUrFQaTbNr08X5S_AGiQc-9ZLdRgJcx/exec", // URL de implementacion de Apps Script v2 (protegida por CLAVE_ADMIN en el Sheet)
     claveRecordarKey: "centroAdminClave",
 };
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",

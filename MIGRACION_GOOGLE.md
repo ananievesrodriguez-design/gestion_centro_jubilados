@@ -43,6 +43,12 @@ comision_directiva 11, cobradores 7.
    llamada por ej. `Centro de Jubilados - Gestión`.
 2. Subir `exportacion/centro_gestion_PRIVADO.xlsx`.
 3. Click derecho → **Abrir con → Hojas de cálculo de Google**.
+   > **Si no aparece el menú Extensiones:** el archivo sigue siendo `.xlsx`.
+   > En la planilla abierta: **Archivo → Guardar como → documento de Hojas de
+   > cálculo**. Eso crea la copia nativa de Google (con menú Extensiones) y es
+   > la que se usa de ahí en más; la `.xlsx` original se puede borrar del Drive
+   > para no confundirse. Guardar una copia mensual en `.xlsx` sigue siendo
+   > solo para respaldo/descarga.
 4. Compartir **solo** con las cuentas de sede (Editor). **Nunca** activar
    "Cualquiera con el enlace": esa planilla tiene DNI, teléfonos y direcciones.
 

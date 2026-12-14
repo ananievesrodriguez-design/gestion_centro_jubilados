@@ -133,8 +133,15 @@ pestaña **Balance** lista para importar en la planilla de gestión
 - Meses nuevos: copiar hacia abajo la última fila mensual. Categorías nuevas:
   agregar una fila en su tabla.
 
-Próximo paso posible (no hecho): la misma vista como reporte en `admin.html`
-("Reportes" con filtros desde/hasta), reutilizando el conector de Apps Script.
+La misma vista también está disponible como reporte en el celular
+(`docs/reportes.html`, enlace desde
+`admin.html`): tarjetas de cuotas/ingresos/egresos/saldo neto/saldo inicial/
+saldo al cierre, tablas por mes y por categoría, cuotas por socio y libro
+diario con saldo acumulado, con filtros desde/hasta e impresión. Para
+activarla hay que actualizar el código del proyecto de Apps Script con la
+función `_reporte` de `apps_script/Codigo.gs` (conservando `CLAVE_ADMIN` e
+`ID_PLANILLA` ya configurados) e implementar una **nueva versión** de la
+misma implementación (la URL `/exec` no cambia).
 
 ## Limitaciones aceptadas
 

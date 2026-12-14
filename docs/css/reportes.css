@@ -1,0 +1,32 @@
+/* Reportes: tarjetas y tablas en el movil, imprimibles en papel. */
+.filtros { background: #fff; border: 1px solid #e4ebef; border-radius: 16px; padding: 1rem; margin-bottom: .5rem; }
+.btn-secundario { width: 100%; min-height: 52px; margin-top: .6rem; border-radius: 14px;
+  border: 2px solid #145b83; background: #fff; color: #145b83; font-size: 1.05rem; font-weight: 800; cursor: pointer; }
+.periodo-txt { color: #617488; font-weight: 700; margin: .6rem 0; }
+.metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin-bottom: 1rem; }
+.metrica { background: #fff; border: 1px solid #e4ebef; border-left: 6px solid #145b83;
+  border-radius: 14px; padding: .8rem .9rem; }
+.metrica .etiqueta { display: block; font-size: .78rem; font-weight: 800; text-transform: uppercase; color: #617488; }
+.metrica .valor { display: block; font-size: 1.25rem; font-weight: 800; margin-top: .15rem; }
+.metrica .detalle { display: block; font-size: .82rem; color: #617488; }
+.metrica.ingreso { border-left-color: #24734f; } .metrica.ingreso .valor { color: #24734f; }
+.metrica.egreso { border-left-color: #b3261e; } .metrica.egreso .valor { color: #b3261e; }
+.metrica.saldo { border-left-color: #167a85; } .metrica.saldo .valor { color: #145b83; }
+main h2 { font-size: 1.15rem; margin: 1.4rem 0 .5rem; }
+.tabla-wrap { overflow-x: auto; background: #fff; border: 1px solid #e4ebef; border-radius: 14px; margin-bottom: .4rem; }
+.tabla { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.tabla th, .tabla td { padding: .55rem .7rem; border-bottom: 1px solid #e7edf1; text-align: left; vertical-align: top; }
+.tabla thead th { background: #f1f5f7; color: #51677a; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+.tabla .num { text-align: right; white-space: nowrap; }
+.tabla tfoot td { font-weight: 800; background: #edf4f6; }
+.dos-tablas { display: grid; grid-template-columns: 1fr; gap: 0 1rem; }
+@media (min-width: 900px) { .dos-tablas { grid-template-columns: 1fr 1fr; } }
+.badge-tipo { border-radius: 999px; padding: .1rem .55rem; font-size: .78rem; font-weight: 800; }
+.badge-tipo.ingreso { background: #e3f2e9; color: #1e6b47; }
+.badge-tipo.egreso { background: #fbe7e4; color: #b3261e; }
+@media print {
+  .admin-topbar, .filtros, .btn-secundario { display: none !important; }
+  body { background: #fff; }
+  .tabla-wrap { border: 0; overflow: visible; }
+  .tabla { font-size: 11px; }
+}

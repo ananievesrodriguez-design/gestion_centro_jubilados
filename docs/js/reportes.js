@@ -1,0 +1,138 @@
+/* Reportes y balance desde el celular: pide los totales al mismo conector de
+   Apps Script (JSONP, con clave de sede) y dibuja el balance periodico. */
+"use strict";
+const CONFIG = {
+    endpoint: "https://script.google.com/macros/s/AKfycbzfU_BxUU7tgeovBkrq23Iy5Ue4DlDUQv9TfSUrFQaTbNr08X5S_AGiQc-9ZLdRgJcx/exec",
+    claveRecordarKey: "centroAdminClave", // misma clave recordada en admin.html
+};
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const dinero = (n) => new Intl.NumberFormat("es-AR", {
+    style: "currency", currency: "ARS", minimumFractionDigits: 2,
+}).format(Number(n) || 0);
+const fechaTxt = (iso) => {
+    const [a, m, d] = String(iso || "").split("-");
+    return a && m && d ? `${d}/${m}/${a}` : (iso || "-");
+};
+const hoyISO = () => {
+    const f = new Date();
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+};
+
+function pedirJsonp(params) {
+    return new Promise((resolve, reject) => {
+        const nombreCallback = `centroCb${Date.now()}`;
+        const script = document.createElement("script");
+        const limpiar = () => { delete window[nombreCallback]; script.remove(); };
+        const timer = setTimeout(() => { limpiar(); reject(new Error("timeout")); }, 30000);
+        window[nombreCallback] = (resultado) => { clearTimeout(timer); limpiar(); resolve(resultado); };
+        script.onerror = () => { clearTimeout(timer); limpiar(); reject(new Error("error de red")); };
+        params.set("callback", nombreCallback);
+        script.src = `${CONFIG.endpoint}?${params.toString()}`;
+        document.body.appendChild(script);
+    });
+}
+
+function mostrarEstado(texto, tipo) {
+    const caja = $("estadoReporte");
+    caja.textContent = texto;
+    caja.className = `estado-envio ${tipo || ""}`;
+}
+
+function tarjeta(etiqueta, valor, detalle, clase) {
+    return `<div class="metrica ${clase || ""}">
+        <span class="etiqueta">${esc(etiqueta)}</span>
+        <span class="valor">${esc(valor)}</span>
+        ${detalle ? `<span class="detalle">${esc(detalle)}</span>` : ""}
+    </div>`;
+}
+
+function renderizar(r) {
+    $("periodoTexto").textContent =
+        `Período: ${fechaTxt(r.desde)} al ${fechaTxt(r.hasta)}`;
+    $("metricas").innerHTML =
+        tarjeta("Cuotas cobradas", `${r.cuotasCantidad}`, `${dinero(r.cuotasMonto)} recaudados`, "") +
+        tarjeta("Total ingresos", dinero(r.totalIngresos), "Cuotas y otros ingresos", "ingreso") +
+        tarjeta("Total egresos", dinero(r.totalEgresos), "Gastos del período", "egreso") +
+        tarjeta("Saldo neto", dinero(r.saldoNeto), r.saldoNeto >= 0 ? "Superávit del período" : "Déficit del período", "saldo") +
+        tarjeta("Saldo inicial", dinero(r.saldoInicial), "Antes del período", "") +
+        tarjeta("Saldo al cierre", dinero(r.saldoCierre), "Inicial + neto", "saldo");
+
+    $("tablaMeses").innerHTML = (r.porMes || []).map((m) => `<tr>
+        <td>${esc(m.etiqueta)}</td>
+        <td class="num">${dinero(m.ingresos)}</td>
+        <td class="num">${dinero(m.egresos)}</td>
+        <td class="num">${dinero(m.saldo)}</td>
+        <td class="num"><strong>${dinero(m.acumulado)}</strong></td></tr>`).join("")
+        || `<tr><td colspan="5">Sin movimientos en el período</td></tr>`;
+
+    const filasCat = (lista) => (lista || []).map((c) => `<tr>
+        <td>${esc(c.categoria)}</td><td class="num">${esc(c.cantidad)}</td>
+        <td class="num">${dinero(c.total)}</td></tr>`).join("")
+        || `<tr><td colspan="3">Sin registros</td></tr>`;
+    $("tablaIngresosCat").innerHTML = filasCat(r.ingresosPorCategoria);
+    $("tablaEgresosCat").innerHTML = filasCat(r.egresosPorCategoria);
+
+    $("tablaCuotasSocio").innerHTML = (r.cuotasPorSocio || []).map((s) => `<tr>
+        <td>#${esc(s.nro_socio)}</td>
+        <td><strong>${esc(s.nombre)}</strong></td>
+        <td class="num">${esc(s.cantidad)}</td>
+        <td>${esc(s.periodos || "-")}</td>
+        <td>${esc(s.ultimaFecha || "-")}</td>
+        <td class="num">${dinero(s.total)}</td></tr>`).join("")
+        || `<tr><td colspan="6">No se registraron cobros de cuotas en el período</td></tr>`;
+    $("pieCuotasSocio").innerHTML = (r.cuotasPorSocio || []).length ? `<tr>
+        <td colspan="2" style="text-align:right">TOTAL RECAUDADO EN CUOTAS:</td>
+        <td class="num">${esc(r.cuotasCantidad)}</td><td colspan="2"></td>
+        <td class="num">${dinero(r.cuotasMonto)}</td></tr>` : "";
+
+    $("tablaDiario").innerHTML = (r.diario || []).map((m) => `<tr>
+        <td>${esc(m.fecha)}</td>
+        <td><span class="badge-tipo ${m.tipo === "Ingreso" ? "ingreso" : "egreso"}">${esc(m.tipo)}</span></td>
+        <td><strong>${esc(m.concepto)}</strong><br><small>${esc(m.categoria)}</small></td>
+        <td>${esc(m.comprobante || "-")}</td>
+        <td class="num">${m.ingreso ? dinero(m.ingreso) : "-"}</td>
+        <td class="num">${m.egreso ? dinero(m.egreso) : "-"}</td>
+        <td class="num"><strong>${dinero(m.saldo)}</strong></td></tr>`).join("")
+        || `<tr><td colspan="7">No se registran movimientos en el período</td></tr>`;
+
+    $("resultados").hidden = false;
+    $("btnImprimir").hidden = false;
+}
+
+$("formReporte").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const clave = $("clave").value.trim();
+    if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
+    localStorage.setItem(CONFIG.claveRecordarKey, clave);
+    if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
+    const boton = $("btnVer");
+    boton.disabled = true;
+    mostrarEstado("Buscando movimientos…", "");
+    $("resultados").hidden = true;
+    try {
+        const params = new URLSearchParams({
+            reporte: "1", clave,
+            desde: $("desde").value, hasta: $("hasta").value,
+        });
+        const resultado = await pedirJsonp(params);
+        if (resultado && resultado.ok) {
+            renderizar(resultado);
+            mostrarEstado("", "");
+        } else {
+            mostrarEstado(`❌ No se pudo cargar el balance: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+        }
+    } catch (error) {
+        mostrarEstado("No se pudo conectar (¿sin conexión?). Probá de nuevo.", "error");
+    } finally { boton.disabled = false; }
+});
+
+$("btnImprimir").addEventListener("click", () => window.print());
+
+(function iniciar() {
+    const ahora = new Date();
+    $("desde").value = `${ahora.getFullYear()}-01-01`;
+    $("hasta").value = hoyISO();
+    $("clave").value = localStorage.getItem(CONFIG.claveRecordarKey) || "";
+})();

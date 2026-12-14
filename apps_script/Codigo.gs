@@ -40,6 +40,9 @@ function doGet(e) {
     const resultado = _ejecutarSeguro(p);
     return _jsonp(p.callback, resultado);
   }
+  if (p.callback && p.reporte) {
+    return _jsonp(p.callback, _reporteSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -172,4 +175,192 @@ function _cargarMovimiento(p) {
     p.metodo || "Efectivo", "", p.observaciones || "",
   ]);
   return { ok: true, tipo: "movimiento", id: id };
+}
+
+/* ---------------- Reportes (docs/reportes.html) ---------------- */
+const MESES_ES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+function _reporteSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    return _reporte(p);
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _aFecha(valor) {
+  if (!valor) return null;
+  if (valor instanceof Date) {
+    return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());
+  }
+  const texto = String(valor).trim().slice(0, 10);
+  let partes = texto.split("-");
+  if (partes.length === 3 && partes[0].length === 4) {
+    return new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+  }
+  partes = texto.split("/");
+  if (partes.length === 3) {
+    return new Date(Number(partes[2]), Number(partes[1]) - 1, Number(partes[0]));
+  }
+  return null;
+}
+
+function _iso(fecha) {
+  const dos = function (n) { return String(n).padStart(2, "0"); };
+  return fecha.getFullYear() + "-" + dos(fecha.getMonth() + 1) + "-" + dos(fecha.getDate());
+}
+
+function _fechaTxt(fecha) {
+  const dos = function (n) { return String(n).padStart(2, "0"); };
+  return dos(fecha.getDate()) + "/" + dos(fecha.getMonth() + 1) + "/" + fecha.getFullYear();
+}
+
+function _round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+function _reporte(p) {
+  const hoy = new Date();
+  const desde = _aFecha(p.desde) || new Date(hoy.getFullYear(), 0, 1);
+  const hasta = _aFecha(p.hasta) || new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  if (desde > hasta) throw new Error("La fecha Desde es posterior a Hasta");
+
+  const planilla = _planilla();
+  const mov = _hoja("movimientos_caja");
+  const filasMov = mov.getDataRange().getValues();
+
+  let saldoInicial = 0, totalIngresos = 0, totalEgresos = 0;
+  const catIngreso = {}, catEgreso = {}, porMesMap = {};
+  const diarioCrudo = [];
+
+  for (let i = 1; i < filasMov.length; i++) {
+    const f = filasMov[i];
+    const fecha = _aFecha(f[1]);
+    if (!fecha) continue;
+    const tipo = String(f[2] || "").trim().toLowerCase();
+    const esIngreso = tipo === "ingreso";
+    const esEgreso = tipo === "egreso";
+    if (!esIngreso && !esEgreso) continue;
+    const monto = _round2(f[5]);
+    const categoria = String(f[3] || "(sin categoría)").trim() || "(sin categoría)";
+    if (fecha < desde) { saldoInicial += esIngreso ? monto : -monto; continue; }
+    if (fecha > hasta) continue;
+
+    if (esIngreso) totalIngresos += monto; else totalEgresos += monto;
+    const mapa = esIngreso ? catIngreso : catEgreso;
+    if (!mapa[categoria]) mapa[categoria] = { categoria: categoria, cantidad: 0, total: 0 };
+    mapa[categoria].cantidad += 1;
+    mapa[categoria].total = _round2(mapa[categoria].total + monto);
+
+    const claveMes = fecha.getFullYear() + "-" + String(fecha.getMonth() + 1).padStart(2, "0");
+    if (!porMesMap[claveMes]) porMesMap[claveMes] = { ingresos: 0, egresos: 0 };
+    if (esIngreso) porMesMap[claveMes].ingresos += monto; else porMesMap[claveMes].egresos += monto;
+
+    diarioCrudo.push({
+      _fecha: fecha, _id: Number(f[0]) || 0,
+      fecha: _fechaTxt(fecha), tipo: esIngreso ? "Ingreso" : "Egreso",
+      categoria: categoria, concepto: String(f[4] || ""), comprobante: String(f[6] || ""),
+      metodo: String(f[8] || ""), monto: monto,
+      ingreso: esIngreso ? monto : 0, egreso: esEgreso ? monto : 0,
+      observaciones: String(f[10] || ""),
+    });
+  }
+
+  diarioCrudo.sort(function (a, b) { return (a._fecha - b._fecha) || (a._id - b._id); });
+  let saldoCursor = _round2(saldoInicial);
+  const diario = diarioCrudo.map(function (m) {
+    saldoCursor = _round2(saldoCursor + (m.tipo === "Ingreso" ? m.monto : -m.monto));
+    return {
+      fecha: m.fecha, tipo: m.tipo, categoria: m.categoria, concepto: m.concepto,
+      comprobante: m.comprobante, metodo: m.metodo, monto: m.monto,
+      ingreso: m.ingreso, egreso: m.egreso, saldo: saldoCursor, observaciones: m.observaciones,
+    };
+  });
+
+  const porMes = [];
+  let acumulado = _round2(saldoInicial);
+  let anio = desde.getFullYear(), mes = desde.getMonth();
+  while (anio < hasta.getFullYear() || (anio === hasta.getFullYear() && mes <= hasta.getMonth())) {
+    const claveMes = anio + "-" + String(mes + 1).padStart(2, "0");
+    const datosMes = porMesMap[claveMes] || { ingresos: 0, egresos: 0 };
+    const saldoMes = _round2(datosMes.ingresos - datosMes.egresos);
+    acumulado = _round2(acumulado + saldoMes);
+    porMes.push({
+      mes: claveMes, etiqueta: MESES_ES[mes] + " " + anio,
+      ingresos: _round2(datosMes.ingresos), egresos: _round2(datosMes.egresos),
+      saldo: saldoMes, acumulado: acumulado,
+    });
+    mes += 1;
+    if (mes > 11) { mes = 0; anio += 1; }
+  }
+
+  // Cuotas por socio en el periodo (detalle como en el balance original)
+  const sociosPorId = {};
+  const hojaSocios = _hoja("socios");
+  const filasSocios = hojaSocios.getDataRange().getValues();
+  for (let i = 1; i < filasSocios.length; i++) {
+    const s = filasSocios[i];
+    sociosPorId[String(s[0])] = {
+      nro_socio: String(s[1] || s[0] || ""),
+      nombre: (String(s[2] || "").toUpperCase() + ", " + String(s[3] || "")).trim().replace(/,$/, ""),
+      dni: String(s[4] || ""),
+    };
+  }
+  const cob = _hoja("cobro_cuotas");
+  const filasCob = cob.getDataRange().getValues();
+  const cuotasMap = {};
+  let cuotasCantidad = 0, cuotasMonto = 0;
+  for (let i = 1; i < filasCob.length; i++) {
+    const c = filasCob[i];
+    const estado = String(c[10] || "PAGADO").trim().toLowerCase();
+    if (estado !== "pagado") continue;
+    const fecha = _aFecha(c[2]);
+    if (!fecha || fecha < desde || fecha > hasta) continue;
+    const monto = _round2(c[7]);
+    const socioId = String(c[3] || "");
+    const socio = sociosPorId[socioId] || { nro_socio: socioId, nombre: "", dni: "" };
+    const claveSocio = socioId || socio.nro_socio;
+    if (!cuotasMap[claveSocio]) {
+      cuotasMap[claveSocio] = {
+        socio_id: claveSocio, nro_socio: socio.nro_socio, nombre: socio.nombre,
+        dni: socio.dni, cantidad: 0, total: 0, ultimaFecha: "", _ultimaMs: 0, _periodos: {},
+      };
+    }
+    const reg = cuotasMap[claveSocio];
+    reg.cantidad += 1;
+    reg.total = _round2(reg.total + monto);
+    if (fecha.getTime() > reg._ultimaMs) { reg._ultimaMs = fecha.getTime(); reg.ultimaFecha = _fechaTxt(fecha); }
+    const periodo = String(c[4] || "").trim();
+    if (periodo) reg._periodos[periodo] = true;
+    cuotasCantidad += 1;
+    cuotasMonto = _round2(cuotasMonto + monto);
+  }
+  const cuotasPorSocio = Object.keys(cuotasMap).map(function (claveSocio) {
+    const reg = cuotasMap[claveSocio];
+    return {
+      nro_socio: reg.nro_socio, nombre: reg.nombre, dni: reg.dni,
+      cantidad: reg.cantidad, total: reg.total,
+      periodos: Object.keys(reg._periodos).join(", ").slice(0, 160),
+      ultimaFecha: reg.ultimaFecha,
+    };
+  }).sort(function (a, b) { return b.total - a.total; });
+
+  const porCategoria = function (mapa) {
+    return Object.keys(mapa).map(function (k) { return mapa[k]; })
+      .sort(function (a, b) { return b.total - a.total; });
+  };
+
+  return {
+    ok: true, desde: _iso(desde), hasta: _iso(hasta),
+    saldoInicial: _round2(saldoInicial),
+    totalIngresos: _round2(totalIngresos), totalEgresos: _round2(totalEgresos),
+    saldoNeto: _round2(totalIngresos - totalEgresos),
+    saldoCierre: _round2(saldoInicial + totalIngresos - totalEgresos),
+    cuotasCantidad: cuotasCantidad, cuotasMonto: _round2(cuotasMonto),
+    porMes: porMes,
+    ingresosPorCategoria: porCategoria(catIngreso),
+    egresosPorCategoria: porCategoria(catEgreso),
+    cuotasPorSocio: cuotasPorSocio,
+    diario: diario,
+  };
 }

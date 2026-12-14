@@ -25,7 +25,9 @@ main h2 { font-size: 1.15rem; margin: 1.4rem 0 .5rem; }
 .badge-tipo.ingreso { background: #e3f2e9; color: #1e6b47; }
 .badge-tipo.egreso { background: #fbe7e4; color: #b3261e; }
 @media print {
-  .admin-topbar, .filtros, .btn-secundario { display: none !important; }
+  /* En papel va solo el resumen: periodo, tarjetas, por mes y por categoria.
+     Cuotas por socio y libro diario quedan fuera de la impresion. */
+  .admin-topbar, .filtros, .btn-secundario, .no-print { display: none !important; }
   body { background: #fff; }
   .tabla-wrap { border: 0; overflow: visible; }
   .tabla { font-size: 11px; }

@@ -119,6 +119,23 @@ Seguridad: es una cerradura simple para uso en el campo (la URL y la clave
 quedan en el código del formulario). Usarla solo en celulares de sede, con una
 clave larga, y revisar periódicamente el historial del Sheet.
 
+## Balance rápido (pestaña en el Sheet)
+
+`crear_balance_plantilla.py` genera `exportacion/Balance_para_importar.xlsx` con una
+pestaña **Balance** lista para importar en la planilla de gestión
+(**Archivo → Importar → Subir → Insertar hoja(s) nueva(s)**). Sin código ni Apps Script:
+
+- Celdas amarillas **Desde/Hasta**: saldo inicial, ingresos, egresos, saldo neto y
+  saldo al cierre del período, además de cuotas cobradas (cantidad y monto).
+- Tabla **por mes** (ingresos, egresos, saldo del mes y acumulado) y tablas
+  **por categoría**, todo con `SUMIFS`/`COUNTIFS` sobre `movimientos_caja` y
+  `cobro_cuotas`. Se recalcula solo al cargar datos (también desde `admin.html`).
+- Meses nuevos: copiar hacia abajo la última fila mensual. Categorías nuevas:
+  agregar una fila en su tabla.
+
+Próximo paso posible (no hecho): la misma vista como reporte en `admin.html`
+("Reportes" con filtros desde/hasta), reutilizando el conector de Apps Script.
+
 ## Limitaciones aceptadas
 
 - Sin login propio complejo: la edición directa del Sheet es por permisos de

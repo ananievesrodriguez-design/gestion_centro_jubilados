@@ -12,18 +12,15 @@
     let datos = null;
 
     const hoy = new Date();
-    const diaHoy = hoy.getDate(), mesHoy = hoy.getMonth() + 1, anioHoy = hoy.getFullYear();
+    const diaHoy = hoy.getDate(), mesHoy = hoy.getMonth() + 1;
     $("hoyFecha").textContent = `(${String(diaHoy).padStart(2, "0")}/${String(mesHoy).padStart(2, "0")})`;
     $("mesNombre").textContent = `(${MESES[mesHoy - 1]})`;
-
-    function edadQueCumple(c) { return anioHoy - c.anio_nacimiento; }
 
     function renderCumpleHoy() {
         const lista = (datos.cumpleanos || []).filter(c => c.dia === diaHoy && c.mes === mesHoy);
         $("cumpleHoyCount").textContent = `${lista.length} socio${lista.length === 1 ? "" : "s"}`;
         $("cumpleHoy").innerHTML = lista.length ? `<div class="row g-3 mb-4">${lista.map(c => `
             <div class="col-md-6 col-lg-4"><div class="card card-amigable cumple-card p-3">
-                <div class="mb-2"><span class="edad-badge">${edadQueCumple(c)} años</span></div>
                 <strong class="fs-5 d-block text-dark">${esc(c.nombre)}</strong>
             </div></div>`).join("")}</div>`
         : `<div class="card card-amigable bg-white text-center p-4">
@@ -39,11 +36,10 @@
         $("cumpleMes").innerHTML = lista.length ? `
             <div class="table-responsive"><table class="table table-hover align-middle">
               <thead class="table-light"><tr class="small text-secondary">
-                <th class="text-center" style="width:80px;">Día</th><th>Socio</th><th class="text-center" style="width:100px;">Edad</th></tr></thead>
+                <th class="text-center" style="width:80px;">Día</th><th>Socio</th></tr></thead>
               <tbody>${lista.map(c => `<tr>
                 <td data-label="Día" class="text-center fw-bold text-primary fs-6">${String(c.dia).padStart(2, "0")}</td>
                 <td data-label="Socio"><strong>${esc(c.nombre)}</strong></td>
-                <td data-label="Edad" class="text-center"><span class="edad-badge">${edadQueCumple(c)} años</span></td>
               </tr>`).join("")}</tbody></table></div>`
         : `<div class="card card-amigable bg-white text-center p-4">
                <i class="fas fa-calendar icono-grande text-muted"></i>

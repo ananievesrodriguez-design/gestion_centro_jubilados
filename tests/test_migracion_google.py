@@ -62,6 +62,9 @@ class TestSanitizado(unittest.TestCase):
         self.assertNotIn("2000", texto)              # sin monto
         self.assertEqual(salida["consulta"][0]["estado_cuota"], "al_dia")
         self.assertEqual(salida["consulta"][0]["cumple_dia"], 13)
+        # La edad no se publica: el cumpleanos publico no lleva anio de nacimiento
+        self.assertTrue(salida["cumpleanos"])
+        self.assertNotIn("anio_nacimiento", salida["cumpleanos"][0])
 
 
 if __name__ == "__main__":

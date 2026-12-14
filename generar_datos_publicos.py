@@ -11,9 +11,10 @@ Modo --excel:    lee el Excel descargado del Google Sheet de gestion
 
 Que incluye (y que NO):
   Incluye: institucion, novedades activas, comision vigente, cumpleanos
-           (nombre de pila + apellido, dia/mes/anio de nacimiento para que la
-           web calcule hoy/mes/edad), documentos y fotos del portal, y la
-           consulta minima por socio ("al dia/debe" + ultimos 5 periodos).
+           (nombre de pila + apellido, dia/mes de nacimiento para que la web
+           calcule hoy/mes; SIN anio, la edad no se publica), documentos y
+           fotos del portal, y la consulta minima por socio ("al dia/debe"
+           + ultimos 5 periodos).
   NO incluye: DNI en claro (solo sha256), telefonos, emails, direcciones,
            montos, nro de recibo, cobradores, claves, ni datos de caja.
 
@@ -304,7 +305,7 @@ def construir(datos):
             continue
         cumple.append({
             "nombre": f"{_str(s.get('apellido')).upper()}, {_str(s.get('nombre'))}".strip(", "),
-            "dia": fn.day, "mes": fn.month, "anio_nacimiento": fn.year,
+            "dia": fn.day, "mes": fn.month,  # sin anio: la edad no se publica
         })
     cumple.sort(key=lambda x: (x["mes"], x["dia"], x["nombre"]))
 

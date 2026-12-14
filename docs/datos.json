@@ -21,506 +21,422 @@
     {
       "nombre": "HERNANDEZ, María C.",
       "dia": 1,
-      "mes": 1,
-      "anio_nacimiento": 2019
+      "mes": 1
     },
     {
       "nombre": "MANSILLA, Sandra Noemi",
       "dia": 2,
-      "mes": 1,
-      "anio_nacimiento": 1976
+      "mes": 1
     },
     {
       "nombre": "ROMERO, María Wolina",
       "dia": 18,
-      "mes": 1,
-      "anio_nacimiento": 1958
+      "mes": 1
     },
     {
       "nombre": "HERNANDEZ, Margarita J. R.",
       "dia": 31,
-      "mes": 1,
-      "anio_nacimiento": 1950
+      "mes": 1
     },
     {
       "nombre": "LEIVA, Luis Lázaro",
       "dia": 1,
-      "mes": 2,
-      "anio_nacimiento": 1968
+      "mes": 2
     },
     {
       "nombre": "PICON, José Raúl",
       "dia": 12,
-      "mes": 2,
-      "anio_nacimiento": 1953
+      "mes": 2
     },
     {
       "nombre": "BOGAO, María Inés",
       "dia": 14,
-      "mes": 2,
-      "anio_nacimiento": 1956
+      "mes": 2
     },
     {
       "nombre": "RODRIGUEZ, Valentina del Carmen",
       "dia": 14,
-      "mes": 2,
-      "anio_nacimiento": 1950
+      "mes": 2
     },
     {
       "nombre": "VEGA, María Isabel",
       "dia": 15,
-      "mes": 2,
-      "anio_nacimiento": 1954
+      "mes": 2
     },
     {
       "nombre": "MANSILLA, Julia Olga",
       "dia": 19,
-      "mes": 2,
-      "anio_nacimiento": 1958
+      "mes": 2
     },
     {
       "nombre": "GUTIERREZ, Eva Mabel",
       "dia": 23,
-      "mes": 2,
-      "anio_nacimiento": 1960
+      "mes": 2
     },
     {
       "nombre": "VILLAGRA, Paula Esther",
       "dia": 1,
-      "mes": 3,
-      "anio_nacimiento": 1972
+      "mes": 3
     },
     {
       "nombre": "RIVAS, María Amelia",
       "dia": 3,
-      "mes": 3,
-      "anio_nacimiento": 1961
+      "mes": 3
     },
     {
       "nombre": "AHUMADA, Juan Rogelio",
       "dia": 6,
-      "mes": 3,
-      "anio_nacimiento": 1951
+      "mes": 3
     },
     {
       "nombre": "AVILA, Jacinta Regina",
       "dia": 9,
-      "mes": 3,
-      "anio_nacimiento": 1957
+      "mes": 3
     },
     {
       "nombre": "VEGA, Ramona Estela",
       "dia": 11,
-      "mes": 3,
-      "anio_nacimiento": 1965
+      "mes": 3
     },
     {
       "nombre": "ZURITA, Gregoria Cornelia",
       "dia": 12,
-      "mes": 3,
-      "anio_nacimiento": 1952
+      "mes": 3
     },
     {
       "nombre": "GUTIERREZ, Nilda Rosa",
       "dia": 17,
-      "mes": 3,
-      "anio_nacimiento": 1950
+      "mes": 3
     },
     {
       "nombre": "YBAÑEZ, Claudio Marcelo",
       "dia": 29,
-      "mes": 3,
-      "anio_nacimiento": 1990
+      "mes": 3
     },
     {
       "nombre": "OSORES, Nicolás de Jesús",
       "dia": 2,
-      "mes": 4,
-      "anio_nacimiento": 1949
+      "mes": 4
     },
     {
       "nombre": "RODRÍGUEZ, Francisca del Carmen",
       "dia": 2,
-      "mes": 4,
-      "anio_nacimiento": 1951
+      "mes": 4
     },
     {
       "nombre": "ROMERO, Susana Manuela",
       "dia": 7,
-      "mes": 4,
-      "anio_nacimiento": 1957
+      "mes": 4
     },
     {
       "nombre": "AMARILLA, Gladys Noemí",
       "dia": 13,
-      "mes": 4,
-      "anio_nacimiento": 1972
+      "mes": 4
     },
     {
       "nombre": "MIRANDA, Santo Eduardo",
       "dia": 19,
-      "mes": 4,
-      "anio_nacimiento": 1946
+      "mes": 4
     },
     {
       "nombre": "COSTILLA, Ángel Marcelo",
       "dia": 26,
-      "mes": 4,
-      "anio_nacimiento": 1955
+      "mes": 4
     },
     {
       "nombre": "CISNEROS, José Gregorio",
       "dia": 9,
-      "mes": 5,
-      "anio_nacimiento": 1948
+      "mes": 5
     },
     {
       "nombre": "DIAZ, María Gregoria",
       "dia": 21,
-      "mes": 5,
-      "anio_nacimiento": 1958
+      "mes": 5
     },
     {
       "nombre": "LEIVA, Rosa Ada",
       "dia": 22,
-      "mes": 5,
-      "anio_nacimiento": 1950
+      "mes": 5
     },
     {
       "nombre": "ROMERO, Fabian",
       "dia": 23,
-      "mes": 5,
-      "anio_nacimiento": 1969
+      "mes": 5
     },
     {
       "nombre": "IBANEZ, María Victoria",
       "dia": 28,
-      "mes": 5,
-      "anio_nacimiento": 1957
+      "mes": 5
     },
     {
       "nombre": "AHUMADA, René Agustín",
       "dia": 1,
-      "mes": 6,
-      "anio_nacimiento": 1951
+      "mes": 6
     },
     {
       "nombre": "FRANZON, Nicolás",
       "dia": 5,
-      "mes": 6,
-      "anio_nacimiento": 1991
+      "mes": 6
     },
     {
       "nombre": "AVILA, Elizabeth del Carmen",
       "dia": 7,
-      "mes": 6,
-      "anio_nacimiento": 1975
+      "mes": 6
     },
     {
       "nombre": "AVILA, Antonio Mamerto",
       "dia": 13,
-      "mes": 6,
-      "anio_nacimiento": 1950
+      "mes": 6
     },
     {
       "nombre": "MIRANDA, Antonia Dora",
       "dia": 14,
-      "mes": 6,
-      "anio_nacimiento": 1944
+      "mes": 6
     },
     {
       "nombre": "ARANCIBIA, Rosa Salome",
       "dia": 15,
-      "mes": 6,
-      "anio_nacimiento": 1950
+      "mes": 6
     },
     {
       "nombre": "RODRIGUEZ, Ana Nieves del Valle",
       "dia": 20,
-      "mes": 6,
-      "anio_nacimiento": 1958
+      "mes": 6
     },
     {
       "nombre": "FIGUEROA, Yanela",
       "dia": 22,
-      "mes": 6,
-      "anio_nacimiento": 1983
+      "mes": 6
     },
     {
       "nombre": "ROMANO, Juana Agripina",
       "dia": 27,
-      "mes": 6,
-      "anio_nacimiento": 1952
+      "mes": 6
     },
     {
       "nombre": "AREVALO, Ramona Ofelia",
       "dia": 8,
-      "mes": 7,
-      "anio_nacimiento": 1959
+      "mes": 7
     },
     {
       "nombre": "VILLAGRA, Marcela Eugenia",
       "dia": 18,
-      "mes": 7,
-      "anio_nacimiento": 1974
+      "mes": 7
     },
     {
       "nombre": "ZURITA, Esther Yolanda",
       "dia": 21,
-      "mes": 7,
-      "anio_nacimiento": 1958
+      "mes": 7
     },
     {
       "nombre": "PEREYRA, Blanca Alicia",
       "dia": 26,
-      "mes": 7,
-      "anio_nacimiento": 1956
+      "mes": 7
     },
     {
       "nombre": "DIAZ, Ercilia Rosa",
       "dia": 5,
-      "mes": 8,
-      "anio_nacimiento": 1947
+      "mes": 8
     },
     {
       "nombre": "MANSILLA, Rosa Rosalbina",
       "dia": 10,
-      "mes": 8,
-      "anio_nacimiento": 1952
+      "mes": 8
     },
     {
       "nombre": "AHUMADA, Antonia Clemira",
       "dia": 13,
-      "mes": 8,
-      "anio_nacimiento": 1934
+      "mes": 8
     },
     {
       "nombre": "AHUMADA, Marta Efigenia",
       "dia": 17,
-      "mes": 8,
-      "anio_nacimiento": 1953
+      "mes": 8
     },
     {
       "nombre": "AVILA, Luis Bartolomé",
       "dia": 24,
-      "mes": 8,
-      "anio_nacimiento": 1955
+      "mes": 8
     },
     {
       "nombre": "MANSILLA, Graciela Miriam",
       "dia": 26,
-      "mes": 8,
-      "anio_nacimiento": 1950
+      "mes": 8
     },
     {
       "nombre": "CORDOBA, Mónica Alejandra",
       "dia": 3,
-      "mes": 9,
-      "anio_nacimiento": 1960
+      "mes": 9
     },
     {
       "nombre": "INFANTE, Cesar Alfredo",
       "dia": 5,
-      "mes": 9,
-      "anio_nacimiento": 1961
+      "mes": 9
     },
     {
       "nombre": "CISNEROS, Irma Eugenia",
       "dia": 6,
-      "mes": 9,
-      "anio_nacimiento": 1951
+      "mes": 9
     },
     {
       "nombre": "AHUMADA, Faustina",
       "dia": 7,
-      "mes": 9,
-      "anio_nacimiento": 1951
+      "mes": 9
     },
     {
       "nombre": "ARANCIBIA, Alcira E.",
       "dia": 7,
-      "mes": 9,
-      "anio_nacimiento": 1959
+      "mes": 9
     },
     {
       "nombre": "MARQUEZ, Juan Carlos",
       "dia": 7,
-      "mes": 9,
-      "anio_nacimiento": 1957
+      "mes": 9
     },
     {
       "nombre": "DAVERIO, María de los Ángeles",
       "dia": 10,
-      "mes": 9,
-      "anio_nacimiento": 1967
+      "mes": 9
     },
     {
       "nombre": "DOMINGUEZ, Ana Beatriz",
       "dia": 18,
-      "mes": 9,
-      "anio_nacimiento": 1961
+      "mes": 9
     },
     {
       "nombre": "LUNA, Blanca Nieves",
       "dia": 19,
-      "mes": 9,
-      "anio_nacimiento": 1959
+      "mes": 9
     },
     {
       "nombre": "ROMANO, Fátima del Señor",
       "dia": 19,
-      "mes": 9,
-      "anio_nacimiento": 1951
+      "mes": 9
     },
     {
       "nombre": "IGLESIA, Miguel Ángel",
       "dia": 28,
-      "mes": 9,
-      "anio_nacimiento": 1950
+      "mes": 9
     },
     {
       "nombre": "ARANCIBIA, Mirta del Valle",
       "dia": 14,
-      "mes": 10,
-      "anio_nacimiento": 1964
+      "mes": 10
     },
     {
       "nombre": "ALTAMIRANDA, Dardo Alejandro",
       "dia": 17,
-      "mes": 10,
-      "anio_nacimiento": 1937
+      "mes": 10
     },
     {
       "nombre": "MELIAN, Mario Dalmiro",
       "dia": 17,
-      "mes": 10,
-      "anio_nacimiento": 1951
+      "mes": 10
     },
     {
       "nombre": "ZURITA, Maura Noemí",
       "dia": 18,
-      "mes": 10,
-      "anio_nacimiento": 1950
+      "mes": 10
     },
     {
       "nombre": "VEGA, Juan Pedro",
       "dia": 20,
-      "mes": 10,
-      "anio_nacimiento": 1948
+      "mes": 10
     },
     {
       "nombre": "MIRANDA, Juan Miguel",
       "dia": 21,
-      "mes": 10,
-      "anio_nacimiento": 1949
+      "mes": 10
     },
     {
       "nombre": "SECO, Francisco Antonio",
       "dia": 28,
-      "mes": 10,
-      "anio_nacimiento": 1954
+      "mes": 10
     },
     {
       "nombre": "MANSILLA, Pedro Florentino",
       "dia": 2,
-      "mes": 11,
-      "anio_nacimiento": 1948
+      "mes": 11
     },
     {
       "nombre": "FIGUEROA, Silvia Elena",
       "dia": 5,
-      "mes": 11,
-      "anio_nacimiento": 1962
+      "mes": 11
     },
     {
       "nombre": "BULACIOS, Norma del Valle",
       "dia": 9,
-      "mes": 11,
-      "anio_nacimiento": 1956
+      "mes": 11
     },
     {
       "nombre": "JEREZ, Mirtha Gladys",
       "dia": 14,
-      "mes": 11,
-      "anio_nacimiento": 1960
+      "mes": 11
     },
     {
       "nombre": "GRAMAJO, Maria Cristina",
       "dia": 16,
-      "mes": 11,
-      "anio_nacimiento": 1950
+      "mes": 11
     },
     {
       "nombre": "PEDRAZA, Feliciana Esther",
       "dia": 20,
-      "mes": 11,
-      "anio_nacimiento": 1941
+      "mes": 11
     },
     {
       "nombre": "DÍAZ, María Cristina",
       "dia": 24,
-      "mes": 11,
-      "anio_nacimiento": 1958
+      "mes": 11
     },
     {
       "nombre": "OCON, Florencio de Jesús",
       "dia": 24,
-      "mes": 11,
-      "anio_nacimiento": 1948
+      "mes": 11
     },
     {
       "nombre": "AVILA, Teresa Rosa",
       "dia": 25,
-      "mes": 11,
-      "anio_nacimiento": 1950
+      "mes": 11
     },
     {
       "nombre": "CASTILLO, Esther Elisa",
       "dia": 27,
-      "mes": 11,
-      "anio_nacimiento": 1961
+      "mes": 11
     },
     {
       "nombre": "BULACIOS, Ramona Lilia",
       "dia": 2,
-      "mes": 12,
-      "anio_nacimiento": 1950
+      "mes": 12
     },
     {
       "nombre": "REYNA, María Esther",
       "dia": 12,
-      "mes": 12,
-      "anio_nacimiento": 1934
+      "mes": 12
     },
     {
       "nombre": "SOBRADO, Pedro Francisco",
       "dia": 13,
-      "mes": 12,
-      "anio_nacimiento": 1938
+      "mes": 12
     },
     {
       "nombre": "RODRIGUEZ, Onésimo Nicolas",
       "dia": 16,
-      "mes": 12,
-      "anio_nacimiento": 1949
+      "mes": 12
     },
     {
       "nombre": "LEIVA, Lázaro Valentín",
       "dia": 17,
-      "mes": 12,
-      "anio_nacimiento": 1943
+      "mes": 12
     },
     {
       "nombre": "AVILA, Enrique Nemesio",
       "dia": 19,
-      "mes": 12,
-      "anio_nacimiento": 1944
+      "mes": 12
     },
     {
       "nombre": "AGUDO, Eusebia Graciela",
       "dia": 31,
-      "mes": 12,
-      "anio_nacimiento": 1967
+      "mes": 12
     }
   ],
   "comision": [

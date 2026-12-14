@@ -21,8 +21,8 @@
  * Recibe cargas desde docs/admin.html y agrega filas a cobro_cuotas
  * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
-const CLAVE_ADMIN = "CAMBIAR-ESTA-CLAVE-LARGA";
-const ID_PLANILLA = ""; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit)
+const CLAVE_ADMIN = "tinti1553";
+const ID_PLANILLA = "1kc0C2I1yBLkqo7oAaSyljexfbszt4CoS_gYtmcrFG9c"; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit)
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -42,6 +42,9 @@ function doGet(e) {
   }
   if (p.callback && p.reporte) {
     return _jsonp(p.callback, _reporteSeguro(p));
+  }
+  if (p.callback && p.matriz) {
+    return _jsonp(p.callback, _matrizSeguro(p));
   }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
@@ -362,5 +365,142 @@ function _reporte(p) {
     egresosPorCategoria: porCategoria(catEgreso),
     cuotasPorSocio: cuotasPorSocio,
     diario: diario,
+  };
+}
+
+/* ---------------- Matriz anual de cuotas (docs/matriz.html) ----------------
+   Replica routes/socios.py:_obtener_matriz_cuotas + _periodos_cubiertos. */
+function _matrizSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    return _matriz(p);
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _periodosCubiertos(c) {
+  // c: {periodo, mes, anio, fecha(Date|null)} -> lista de [anio, mes]
+  const periodo = String(c.periodo || "").trim().toLowerCase();
+  let anio = c.anio ? Number(c.anio) : null;
+  if (!anio) anio = c.fecha ? c.fecha.getFullYear() : null;
+  const anioEnPeriodo = periodo.match(/\b(?:19|20)\d{2}\b/);
+  if (anioEnPeriodo) anio = Number(anioEnPeriodo[0]);
+  const mes = c.mes ? Number(c.mes) : null;
+  if (mes && mes >= 1 && mes <= 12 && anio) return [[anio, mes]];
+
+  const mesesMap = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6,
+                     jul: 7, ago: 8, sep: 9, oct: 10, nov: 11, dic: 12 };
+  const prefijos = Object.keys(mesesMap);
+  for (let i = 0; i < prefijos.length; i++) {
+    if (periodo.indexOf(prefijos[i]) === 0 && anio) return [[anio, mesesMap[prefijos[i]]]];
+  }
+  if (!anio) return [];
+  const rango = function (desde, hasta) {
+    const lista = [];
+    for (let m = desde; m <= hasta; m++) lista.push([anio, m]);
+    return lista;
+  };
+  if (periodo.indexOf("anual") >= 0 || periodo.indexOf("año") >= 0 ||
+      periodo.indexOf("ano") >= 0 || periodo.indexOf("completo") >= 0) {
+    return rango(1, 12);
+  }
+  if (periodo.indexOf("semestre") >= 0) {
+    if (periodo.indexOf("segundo") >= 0 || /\b2(?:do|°|º)?\s*semestre\b/.test(periodo) ||
+        /\bsemestre\s*2\b/.test(periodo)) return rango(7, 12);
+    if (periodo.indexOf("primer") >= 0 || /\b1(?:er|ro|°|º)?\s*semestre\b/.test(periodo) ||
+        /\bsemestre\s*1\b/.test(periodo)) return rango(1, 6);
+  }
+  return [];
+}
+
+function _matriz(p) {
+  const anio = Number(p.anio) || new Date().getFullYear();
+  const planilla = _planilla();
+
+  const cobradoresPorId = {};
+  const filasCob = _hoja("cobradores").getDataRange().getValues();
+  for (let i = 1; i < filasCob.length; i++) {
+    const cob = filasCob[i];
+    cobradoresPorId[String(cob[0])] =
+      (String(cob[1] || "") + " " + String(cob[2] || "")).trim();
+  }
+
+  const cobrosPorSocio = {};
+  const filasCuotas = _hoja("cobro_cuotas").getDataRange().getValues();
+  for (let i = 1; i < filasCuotas.length; i++) {
+    const c = filasCuotas[i];
+    const estado = String(c[10] || "").trim().toLowerCase();
+    if (estado && estado !== "pagado") continue;
+    const fecha = _aFecha(c[2]);
+    const anioCobro = c[6] ? Number(c[6]) : (fecha ? fecha.getFullYear() : null);
+    if (anioCobro !== anio) continue;
+    const claveSocio = String(c[3] || "");
+    if (!cobrosPorSocio[claveSocio]) cobrosPorSocio[claveSocio] = [];
+    cobrosPorSocio[claveSocio].push({
+      periodo: c[4], mes: c[5], anio: c[6], fecha: fecha,
+      monto: _round2(c[7]), tipo_concepto: String(c[11] || ""),
+      cobrador_id: c[9],
+    });
+  }
+
+  const filasSocios = _hoja("socios").getDataRange().getValues();
+  const socios = [];
+  let totalActivos = 0;
+  for (let i = 1; i < filasSocios.length; i++) {
+    const s = filasSocios[i];
+    const estadoSocio = String(s[10] || "Activo").trim();
+    if (estadoSocio.toLowerCase() === "baja") continue;
+    if (estadoSocio.toLowerCase() === "activo") totalActivos += 1;
+
+    const meses = [false, false, false, false, false, false,
+                   false, false, false, false, false, false];
+    const montos = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let inscripcion = false, total = 0;
+    const cobradores = [];
+    const cobros = cobrosPorSocio[String(s[0])] || [];
+    cobros.forEach(function (cobro) {
+      total = _round2(total + cobro.monto);
+      const concepto = cobro.tipo_concepto.toLowerCase();
+      const periodoTxt = String(cobro.periodo || "").trim().toLowerCase();
+      if (concepto.indexOf("inscrip") >= 0 || periodoTxt.indexOf("inscrip") >= 0) {
+        inscripcion = true;
+      }
+      let nombreCobrador = cobradoresPorId[String(cobro.cobrador_id || "")] || "";
+      if (!nombreCobrador) nombreCobrador = "Sede Central";
+      if (cobradores.indexOf(nombreCobrador) < 0) cobradores.push(nombreCobrador);
+
+      const periodos = _periodosCubiertos(cobro);
+      if (!periodos.length) return;
+      const importeMensual = _round2(cobro.monto / periodos.length);
+      let resto = cobro.monto;
+      periodos.forEach(function (par, idx) {
+        const importe = idx === periodos.length - 1
+          ? _round2(resto) : importeMensual;
+        resto = _round2(resto - importeMensual);
+        if (par[0] === anio) {
+          meses[par[1] - 1] = true;
+          montos[par[1] - 1] = _round2(montos[par[1] - 1] + importe);
+        }
+      });
+    });
+
+    socios.push({
+      nro_socio: String(s[1] || s[0] || ""),
+      nombre: (String(s[2] || "").toUpperCase() + ", " + String(s[3] || ""))
+        .trim().replace(/,$/, ""),
+      cobradores: cobradores,
+      inscripcion: inscripcion,
+      meses: meses,
+      montosPorMes: montos,
+      total: total,
+    });
+  }
+  socios.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
+
+  return {
+    ok: true, anio: anio, totalActivos: totalActivos,
+    planilla: planilla.getName(),
+    socios: socios,
   };
 }

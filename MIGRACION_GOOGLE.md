@@ -143,6 +143,12 @@ función `_reporte` de `apps_script/Codigo.gs` (conservando `CLAVE_ADMIN` e
 `ID_PLANILLA` ya configurados) e implementar una **nueva versión** de la
 misma implementación (la URL `/exec` no cambia).
 
+La **matriz anual de cuotas** (como la de Render) está en `docs/matriz.html`,
+con enlace desde `admin.html`: tabla por socio con ✓/– por mes, inscripción y
+total, y botón **Descargar PDF** (A4 horizontal generado en el navegador).
+Usa el modo `matriz` de `Codigo.gs` (actualizar el script y implementar nueva
+versión, conservando `CLAVE_ADMIN`/`ID_PLANILLA`; la URL no cambia).
+
 ## Limitaciones aceptadas
 
 - Sin login propio complejo: la edición directa del Sheet es por permisos de

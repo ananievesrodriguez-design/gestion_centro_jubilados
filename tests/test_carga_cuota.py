@@ -29,12 +29,23 @@ class TestCargaCuotaPorMeses(unittest.TestCase):
         html_admin = leer("docs/admin.html")
         self.assertIn('id="volverMatriz"', html_admin)
 
+    def test_comprobante_automatico(self):
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("_comprobanteAuto", gs)
+        self.assertIn('_comprobanteAuto("R"', gs)
+        self.assertIn('_comprobanteAuto(tipo === "Egreso" ? "E" : "I"', gs)
+        self.assertIn("_comprobanteUnico", gs)
+        html = leer("docs/admin.html")
+        self.assertIn('id="ayudaComprobanteCuota"', html)
+        self.assertIn('id="ayudaComprobanteMov"', html)
+        self.assertIn("actualizarAyudaComprobantes", leer("docs/js/admin.js"))
+
     def test_conector_reparte_y_controla_repetidos(self):
         gs = leer("apps_script/Codigo.gs")
         self.assertIn("cantidad_meses", gs)
         self.assertIn("mes_inicio", gs)
         self.assertIn("ya figura pagado", gs)
-        self.assertIn("AUTO-", gs)
+        self.assertNotIn("AUTO-", gs)  # el recibo automatico ahora es R-APELLIDO-MM-AAAA
         self.assertIn("periodosDesde", leer("docs/js/admin.js"))
 
 

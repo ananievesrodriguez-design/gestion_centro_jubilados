@@ -21,8 +21,8 @@
  * Recibe cargas desde docs/admin.html y agrega filas a cobro_cuotas
  * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
-const CLAVE_ADMIN = "tinti1553";
-const ID_PLANILLA = "1kc0C2I1yBLkqo7oAaSyljexfbszt4CoS_gYtmcrFG9c"; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit)
+const CLAVE_ADMIN = "CAMBIAR-ESTA-CLAVE-LARGA";
+const ID_PLANILLA = ""; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit). NUNCA versionar la clave real en el repo.
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -150,6 +150,32 @@ function _buscarSocioId(nroSocio) {
   return socio ? socio.id : null;
 }
 
+function _slugComprobante(texto) {
+  const limpio = String(texto || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return limpio || "SIN-DATO";
+}
+
+function _comprobanteAuto(prefijo, categoriaOApellido, fecha) {
+  const mm = String(fecha.getMonth() + 1).padStart(2, "0");
+  return prefijo + "-" + _slugComprobante(categoriaOApellido) + "-" + mm + "-" + fecha.getFullYear();
+}
+
+function _comprobanteUnico(hoja, columnaIdx, base, usados) {
+  // Evita repetir un codigo automatico ya presente en la hoja (sufijo -2, -3...)
+  if (!usados[base]) {
+    const valores = hoja.getDataRange().getValues();
+    let encontrados = 0;
+    for (let i = 1; i < valores.length; i++) {
+      if (String(valores[i][columnaIdx] || "").trim() === base) encontrados += 1;
+    }
+    usados[base] = encontrados;
+  }
+  usados[base] += 1;
+  return usados[base] === 1 ? base : base + "-" + usados[base];
+}
+
 function _numero(valor, campo) {
   const n = Number(String(valor || "").replace(",", "."));
   if (isNaN(n)) throw new Error("Monto invalido en " + campo);
@@ -237,10 +263,9 @@ function _cargarCuota(p) {
     });
   }
 
-  let nroRecibo = String(p.nro_recibo || "").trim();
-  if (asignaciones.length > 1 && !nroRecibo) {
-    nroRecibo = "AUTO-" + Math.random().toString(36).slice(2, 10).toUpperCase();
-  }
+  const reciboManual = String(p.nro_recibo || "").trim();
+  const apellido = String(socio.nombre || "").split(",")[0].trim();
+  const usadosComprobantes = {};
   const categoria = tipoConcepto === "inscripcion" ? "Inscripción" : "Cuota Social";
   const metodo = p.metodo_pago || "Efectivo";
   const hoja = _hoja("cobro_cuotas");
@@ -248,22 +273,32 @@ function _cargarCuota(p) {
 
   let primerId = null;
   asignaciones.forEach(function (asignacion) {
+    if (reciboManual) {
+      asignacion.comprobante = reciboManual;
+    } else {
+      const fechaAsig = new Date(
+        Number(asignacion.anio) || fechaCobro.getFullYear(),
+        (Number(asignacion.mes) || fechaCobro.getMonth() + 1) - 1, 1);
+      const base = _comprobanteAuto("R", apellido, fechaAsig);
+      asignacion.comprobante = _comprobanteUnico(hoja, 1, base, usadosComprobantes);
+    }
     const id = _proximoId(hoja);
     if (primerId === null) primerId = id;
     hoja.appendRow([
-      id, nroRecibo, p.fecha || _iso(fechaCobro), socioId, asignacion.periodo,
+      id, asignacion.comprobante, p.fecha || _iso(fechaCobro), socioId, asignacion.periodo,
       asignacion.mes, asignacion.anio, asignacion.monto, metodo,
       "", "PAGADO", tipoConcepto, p.observaciones || "",
     ]);
     caja.appendRow([
       _proximoId(caja), p.fecha || _iso(fechaCobro), "Ingreso", categoria,
       "Cobro " + asignacion.periodo + " - Socio: " + socio.nombre,
-      asignacion.monto, nroRecibo, "Sede Central", metodo, id, p.observaciones || "",
+      asignacion.monto, asignacion.comprobante, "Sede Central", metodo, id, p.observaciones || "",
     ]);
   });
 
   return {
     ok: true, tipo: "cuota", id: primerId, socio_id: socioId,
+    comprobante: asignaciones.length ? asignaciones[0].comprobante : "",
     cantidad: asignaciones.length, total: montoTotal,
     primerPeriodo: asignaciones[0] ? asignaciones[0].periodo : "",
     ultimoPeriodo: asignaciones.length ? asignaciones[asignaciones.length - 1].periodo : "",
@@ -278,12 +313,19 @@ function _cargarMovimiento(p) {
   const tipo = p.tipo === "Egreso" ? "Egreso" : "Ingreso";
   const hoja = _hoja("movimientos_caja");
   const id = _proximoId(hoja);
+  const categoria = p.categoria || "Varios";
+  let comprobante = String(p.comprobante || "").trim();
+  if (!comprobante) {
+    const fechaMov = _aFecha(p.fecha) || new Date();
+    const base = _comprobanteAuto(tipo === "Egreso" ? "E" : "I", categoria, fechaMov);
+    comprobante = _comprobanteUnico(hoja, 6, base, {});
+  }
   hoja.appendRow([
-    id, p.fecha || "", tipo, p.categoria || "Varios", p.concepto,
-    _numero(p.monto, "monto"), p.comprobante || "", p.interviene || "",
+    id, p.fecha || "", tipo, categoria, p.concepto,
+    _numero(p.monto, "monto"), comprobante, p.interviene || "",
     p.metodo || "Efectivo", "", p.observaciones || "",
   ]);
-  return { ok: true, tipo: "movimiento", id: id };
+  return { ok: true, tipo: "movimiento", id: id, comprobante: comprobante };
 }
 
 /* ---------------- Reportes (docs/reportes.html) ---------------- */

@@ -82,6 +82,7 @@
             <div class="campo">
                 <label for="cuotaRecibo">N° de recibo (opcional)</label>
                 <input type="text" id="cuotaRecibo" name="nro_recibo" autocomplete="off">
+                <p id="ayudaComprobanteCuota" class="texto-ayuda">Si lo dejás vacío se genera solo: R-APELLIDO-MM-AAAA por cada mes.</p>
             </div>
         </div>
         <p id="vistaPreviaPeriodo" class="ayuda-periodo" aria-live="polite"></p>
@@ -134,6 +135,7 @@
             <div class="campo">
                 <label for="movComprobante">Comprobante (opcional)</label>
                 <input type="text" id="movComprobante" name="comprobante" autocomplete="off">
+                <p id="ayudaComprobanteMov" class="texto-ayuda">Si lo dejás vacío se genera solo: I-CATEGORIA-MM-AAAA (ingreso) o E-CATEGORIA-MM-AAAA (egreso).</p>
             </div>
         </div>
         <div class="campo">
@@ -166,6 +168,6 @@
     </details>
 </main>
 
-<script src="js/admin.js?v=8"></script>
+<script src="js/admin.js?v=9"></script>
 </body>
 </html>

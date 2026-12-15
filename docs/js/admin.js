@@ -55,10 +55,12 @@ $("tabMovimiento").addEventListener("click", () => mostrarFormulario(false));
 $("tabIngreso").addEventListener("click", () => {
     $("movTipo").value = "Ingreso";
     $("tabIngreso").classList.add("activa"); $("tabEgreso").classList.remove("activa");
+    actualizarAyudaComprobantes();
 });
 $("tabEgreso").addEventListener("click", () => {
     $("movTipo").value = "Egreso";
     $("tabEgreso").classList.add("activa"); $("tabIngreso").classList.remove("activa");
+    actualizarAyudaComprobantes();
 });
 
 /* ---------- Defaults y autocompletado de socio ---------- */
@@ -78,6 +80,7 @@ function periodosDesde(mesInicioValor, cantidad) {
     return salida;
 }
 function actualizarVistaPrevia() {
+    actualizarAyudaComprobantes();
     const caja = $("vistaPreviaPeriodo");
     if ($("cuotaTipoConcepto").value === "inscripcion") {
         caja.textContent = "Pago único de inscripción (sin reparto por meses).";
@@ -113,6 +116,42 @@ function aplicarConceptoCuota() {
 }
 function normalizarTexto(s) {
     return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+function slugComprobante(texto) {
+    return normalizarTexto(texto).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "SIN-DATO";
+}
+function actualizarAyudaComprobantes() {
+    const ayudaCuota = $("ayudaComprobanteCuota");
+    if (ayudaCuota) {
+        if ($("cuotaRecibo").value.trim()) {
+            ayudaCuota.textContent = "Se guarda el número que escribiste.";
+        } else {
+            const socio = resolverSocio($("socioBusqueda").value);
+            let apellido = socio && String(socio.nombreCompleto || "").includes(",")
+                ? String(socio.nombreCompleto).split(",")[0].trim() : "";
+            if (!apellido && String($("socioBusqueda").value || "").includes(",")) {
+                apellido = String($("socioBusqueda").value).split(",")[0].trim();
+            }
+            const primero = periodosDesde($("mesInicio").value, 1);
+            const sufijo = primero && primero[0]
+                ? `${String(primero[0].mes).padStart(2, "0")}-${primero[0].anio}` : "MM-AAAA";
+            ayudaCuota.textContent = apellido
+                ? `Si lo dejás vacío se genera solo: R-${slugComprobante(apellido)}-${sufijo} por cada mes.`
+                : "Si lo dejás vacío se genera solo: R-APELLIDO-MM-AAAA por cada mes.";
+        }
+    }
+    const ayudaMov = $("ayudaComprobanteMov");
+    if (ayudaMov) {
+        if ($("movComprobante").value.trim()) {
+            ayudaMov.textContent = "Se guarda el número que escribiste.";
+        } else {
+            const prefijo = $("movTipo").value === "Egreso" ? "E" : "I";
+            const categoria = slugComprobante($("movCategoria").value || "Varios");
+            const f = String($("movFecha").value || "").match(/^(\d{4})-(\d{2})/);
+            const sufijo = f ? `${f[2]}-${f[1]}` : "MM-AAAA";
+            ayudaMov.textContent = `Si lo dejás vacío se genera solo: ${prefijo}-${categoria}-${sufijo}.`;
+        }
+    }
 }
 function registrarSocio(nro, primerNombre, nombreCompleto) {
     const texto = String(nro ?? "").trim();
@@ -246,6 +285,7 @@ function seleccionarSocio(socio) {
     $("socioBusqueda").value = nombreVisibleDe(socio);
     $("socioNro").value = String(socio.nro_socio);
     $("socioSeleccionado").textContent = `Socio N° ${socio.nro_socio} — ${nombreVisibleDe(socio)}`;
+    actualizarAyudaComprobantes();
     $("socioSugerencias").hidden = true;
     $("socioSugerencias").innerHTML = "";
 }
@@ -284,6 +324,7 @@ function actualizarDesdeBusqueda() {
     $("socioNro").value = socio ? String(socio.nro_socio) : "";
     $("socioSeleccionado").textContent =
         socio ? `Socio N° ${socio.nro_socio} — ${nombreVisibleDe(socio)}` : "";
+    actualizarAyudaComprobantes();
     return socio;
 }
 function mostrarSugerencias() {
@@ -338,6 +379,11 @@ $("cantidadMeses").addEventListener("input", actualizarVistaPrevia);
 $("mesInicio").addEventListener("input", actualizarVistaPrevia);
 $("mesInicio").addEventListener("change", actualizarVistaPrevia);
 $("cuotaMonto").addEventListener("input", actualizarVistaPrevia);
+$("cuotaRecibo").addEventListener("input", actualizarAyudaComprobantes);
+$("movComprobante").addEventListener("input", actualizarAyudaComprobantes);
+$("movCategoria").addEventListener("change", actualizarAyudaComprobantes);
+$("movFecha").addEventListener("input", actualizarAyudaComprobantes);
+$("movFecha").addEventListener("change", actualizarAyudaComprobantes);
 
 /* ---------- Envio ---------- */
 function mostrarEstado(texto, tipo) {

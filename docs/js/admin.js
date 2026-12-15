@@ -162,6 +162,43 @@ async function cargarSociosProtegidos(clave) {
     try { return await promesaSociosProtegidos; }
     catch (error) { promesaSociosProtegidos = null; throw error; }
 }
+/* Desplegable "Interviene" (Ingreso/Egreso): cobradores de la tabla, con clave. */
+let promesaCobradores = null;
+let claveCobradores = "";
+function poblarDesplegableCobradores(lista) {
+    const select = $("movInterviene");
+    if (!select) return;
+    const previo = select.value;
+    select.innerHTML = "";
+    const agregar = (valor, texto) => {
+        const opcion = document.createElement("option");
+        opcion.value = valor;
+        opcion.textContent = texto;
+        select.appendChild(opcion);
+    };
+    agregar("", "— Elegir (opcional) —");
+    agregar("Sede Central", "Sede Central");
+    (lista || []).forEach((cobrador) => {
+        const nombre = String(cobrador.nombre || "").trim();
+        if (nombre && nombre !== "Sede Central") agregar(nombre, nombre);
+    });
+    if (previo && Array.from(select.options).some((o) => o.value === previo)) {
+        select.value = previo;
+    }
+}
+async function cargarCobradoresProtegidos(clave) {
+    if (!clave || !CONFIG.endpoint) return false;
+    if (claveCobradores === clave && promesaCobradores) return promesaCobradores;
+    promesaCobradores = (async () => {
+        const resultado = await pedirJsonpParams(new URLSearchParams({cobradores: "1", clave}));
+        if (!resultado || !resultado.ok) throw new Error((resultado && resultado.error) || "sin respuesta");
+        poblarDesplegableCobradores(resultado.cobradores || []);
+        claveCobradores = clave;
+        return true;
+    })();
+    try { return await promesaCobradores; }
+    catch (error) { promesaCobradores = null; throw error; }
+}
 function candidatosSocios(texto) {
     const consulta = normalizarTexto(texto);
     const digitos = String(texto || "").replace(/\D/g, "");
@@ -288,10 +325,12 @@ $("socioBusqueda").addEventListener("focus", mostrarSugerencias);
 $("socioBusqueda").addEventListener("blur", () => setTimeout(() => {
     $("socioSugerencias").hidden = true;
 }, 180));
-document.querySelectorAll("#formCuota .clave-input").forEach((campo) => {
+document.querySelectorAll(".clave-input").forEach((campo) => {
     campo.addEventListener("change", () => {
         const clave = campo.value.trim();
-        if (clave) cargarSociosProtegidos(clave).then(() => refrescarBusqueda()).catch(() => {});
+        if (!clave) return;
+        cargarSociosProtegidos(clave).then(() => refrescarBusqueda()).catch(() => {});
+        cargarCobradoresProtegidos(clave).catch(() => {});
     });
 });
 $("cuotaTipoConcepto").addEventListener("change", aplicarConceptoCuota);
@@ -407,4 +446,9 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
     $("cuotaMonto").value = "2000";
     aplicarConceptoCuota();
     cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
+    const claveGuardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";
+    if (claveGuardada && CONFIG.endpoint) {
+        cargarSociosProtegidos(claveGuardada).then(() => refrescarBusqueda()).catch(() => {});
+        cargarCobradoresProtegidos(claveGuardada).catch(() => {});
+    }
 })();

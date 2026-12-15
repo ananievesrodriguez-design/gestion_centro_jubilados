@@ -45,6 +45,16 @@ class TestAdminCelular(unittest.TestCase):
         self.assertIn("p.socios", gs)
         self.assertIn("_sociosListaSeguro", gs)
 
+    def test_interviene_es_desplegable_de_cobradores(self):
+        html = leer("docs/admin.html")
+        self.assertIn('<select id="movInterviene" name="interviene">', html)
+        js = leer("docs/js/admin.js")
+        self.assertIn("poblarDesplegableCobradores", js)
+        self.assertIn("cargarCobradoresProtegidos", js)
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("p.cobradores", gs)
+        self.assertIn("_cobradoresSeguro", gs)
+
     def test_portal_enlaza_a_la_administracion(self):
         self.assertIn('href="admin.html"', leer("docs/index.html"))
 

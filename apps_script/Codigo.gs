@@ -49,6 +49,9 @@ function doGet(e) {
   if (p.callback && p.socios) {
     return _jsonp(p.callback, _sociosListaSeguro(p));
   }
+  if (p.callback && p.cobradores) {
+    return _jsonp(p.callback, _cobradoresSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -626,6 +629,29 @@ function _sociosListaSeguro(p) {
     }
     socios.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
     return { ok: true, socios: socios };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/* ---------------- Cobradores para el desplegable "Interviene" (protegido) ---------------- */
+function _cobradoresSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const filas = _hoja("cobradores").getDataRange().getValues();
+    const cobradores = [];
+    for (let i = 1; i < filas.length; i++) {
+      const c = filas[i];
+      const habilitado = c[6];
+      const deshabilitado = habilitado === false ||
+        String(habilitado || "").trim().toLowerCase() === "false";
+      if (deshabilitado) continue;
+      const nombre = (String(c[1] || "") + " " + String(c[2] || "")).trim();
+      if (!nombre) continue;
+      cobradores.push({ id: c[0], nombre: nombre });
+    }
+    cobradores.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
+    return { ok: true, cobradores: cobradores };
   } catch (err) {
     return { ok: false, error: String(err) };
   }

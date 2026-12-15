@@ -53,7 +53,8 @@ function renderizar(r) {
         `Período: ${fechaTxt(r.desde)} al ${fechaTxt(r.hasta)}`;
     $("metricas").innerHTML =
         tarjeta("Cuotas cobradas", `${r.cuotasCantidad}`, `${dinero(r.cuotasMonto)} recaudados`, "") +
-        tarjeta("Total ingresos", dinero(r.totalIngresos), "Cuotas y otros ingresos", "ingreso") +
+        tarjeta("Total ingresos", dinero(r.totalIngresos),
+            `Cuotas ${dinero(r.cuotasMonto)} + otros ${dinero(r.totalIngresosMovimientos ?? r.totalIngresos)}`, "ingreso") +
         tarjeta("Total egresos", dinero(r.totalEgresos), "Gastos del período", "egreso") +
         tarjeta("Saldo neto", dinero(r.saldoNeto), r.saldoNeto >= 0 ? "Superávit del período" : "Déficit del período", "saldo") +
         tarjeta("Saldo inicial", dinero(r.saldoInicial), "Antes del período", "") +

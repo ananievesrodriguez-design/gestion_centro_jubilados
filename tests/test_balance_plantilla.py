@@ -24,6 +24,13 @@ class TestBalancePlantilla(unittest.TestCase):
             self.assertIn('movimientos_caja!$C:$C,"Egreso"', ws["B9"].value)
             self.assertEqual(ws["B10"].value, "=B8-B9")          # saldo neto
             self.assertEqual(ws["B11"].value, "=B7+B10")         # saldo al cierre
+            # Sin doble conteo: ingresos de movimientos excluye el espejo de cuotas
+            # y suma cobro_cuotas en una sola linea
+            self.assertIn('<>Cuota Social', ws["B8"].value)
+            self.assertIn("SUMIFS(cobro_cuotas!$H:$H", ws["B8"].value)
+            self.assertIn('<>Cuota Social', ws["H5"].value)
+            etiquetas = [c.value for fila in ws.iter_rows(min_col=1, max_col=1) for c in fila]
+            self.assertIn("Cuotas", etiquetas)
             # Cuotas desde cobro_cuotas
             self.assertIn("COUNTIFS(cobro_cuotas!$C:$C", ws["B12"].value)
             self.assertIn("SUMIFS(cobro_cuotas!$H:$H", ws["B13"].value)

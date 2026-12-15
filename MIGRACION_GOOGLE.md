@@ -127,6 +127,14 @@ pestaña **Balance** lista para importar en la planilla de gestión
 
 - Celdas amarillas **Desde/Hasta**: saldo inicial, ingresos, egresos, saldo neto y
   saldo al cierre del período, además de cuotas cobradas (cantidad y monto).
+- **Modelo de una sola fuente (importante):** las cuotas viven solo en
+  `cobro_cuotas` —el conector ya no crea el movimiento espejo en
+  `movimientos_caja`. El balance suma los ingresos de `movimientos_caja` que
+  no son cuota (excluye las filas viejas categoría `Cuota Social`/`Inscripción`
+  y, en Reportes, las filas con `cuota_id`) **más** el total de cuotas de
+  `cobro_cuotas` en una sola línea. Las filas espejo históricas se pueden
+  borrar de `movimientos_caja` (filtro por categoría) previa copia de respaldo;
+  el balance no las necesita para nada.
 - Tabla **por mes** (ingresos, egresos, saldo del mes y acumulado) y tablas
   **por categoría**, todo con `SUMIFS`/`COUNTIFS` sobre `movimientos_caja` y
   `cobro_cuotas`. Se recalcula solo al cargar datos (también desde `admin.html`).

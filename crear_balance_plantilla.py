@@ -32,7 +32,7 @@ MONEDA = '"$"#,##0.00'
 FECHA = "dd/mm/yyyy"
 MES = "mmmm yyyy"
 
-CAT_INGRESOS = ["Cuota Social", "Inscripción", "Varios", "Donaciones", "Subsidios",
+CAT_INGRESOS = ["Varios", "Donaciones", "Subsidios",
                 "Alquiler de Salón", "Eventos / Agasajos", "Servicios", "Intereses / Otros"]
 CAT_EGRESOS = ["Servicios", "Varios", "Eventos / Agasajos", "Mantenimiento / Refacciones",
                "Gastos Operativos", "Librería e Impresiones", "Artículos de Limpieza",
@@ -129,12 +129,18 @@ def crear(ruta_salida):
     _header(ws, fila, ["Indicador", "Monto"])
     fila += 1
     mov, cob = "movimientos_caja", "cobro_cuotas"
+    # Modelo de una sola fuente: las cuotas viven SOLO en cobro_cuotas y se
+    # suman aca en una linea; de movimientos_caja se toman los ingresos que
+    # NO son cuota (se excluyen las filas espejo "Cuota Social"/"Inscripción",
+    # existan todavia en la hoja o ya se hayan limpiado).
     resumen = [
         ("Saldo inicial (antes del \"Desde\")",
-         f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$B$2,{mov}!$C:$C,"Ingreso")'
-         f'-SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$B$2,{mov}!$C:$C,"Egreso")', MONEDA),
-        ("Total ingresos del período",
-         f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,">="&$B$2,{mov}!$B:$B,"<="&$B$3,{mov}!$C:$C,"Ingreso")', MONEDA),
+         f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$B$2,{mov}!$C:$C,"Ingreso",{mov}!$D:$D,"<>Cuota Social",{mov}!$D:$D,"<>Inscripción")'
+         f'-SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$B$2,{mov}!$C:$C,"Egreso")'
+         f'+SUMIFS({cob}!$H:$H,{cob}!$C:$C,"<"&$B$2,{cob}!$K:$K,"PAGADO")', MONEDA),
+        ("Total ingresos del período (otros ingresos + cuotas)",
+         f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,">="&$B$2,{mov}!$B:$B,"<="&$B$3,{mov}!$C:$C,"Ingreso",{mov}!$D:$D,"<>Cuota Social",{mov}!$D:$D,"<>Inscripción")'
+         f'+SUMIFS({cob}!$H:$H,{cob}!$C:$C,">="&$B$2,{cob}!$C:$C,"<="&$B$3,{cob}!$K:$K,"PAGADO")', MONEDA),
         ("Total egresos del período",
          f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,">="&$B$2,{mov}!$B:$B,"<="&$B$3,{mov}!$C:$C,"Egreso")', MONEDA),
         ("Saldo neto del período", None, MONEDA),       # = ingresos - egresos (fila siguiente abajo)
@@ -170,14 +176,16 @@ def crear(ruta_salida):
     # Saldo antes del primer mes listado, en H (visible, ayuda a auditar el acumulado)
     ws["G5"] = "Saldo antes del primer mes"
     ws["G5"].font = FUENTE_NEGRITA
-    ws["H5"] = (f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$A${fila_primer_mes},{mov}!$C:$C,"Ingreso")'
-                f'-SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$A${fila_primer_mes},{mov}!$C:$C,"Egreso")')
+    ws["H5"] = (f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$A${fila_primer_mes},{mov}!$C:$C,"Ingreso",{mov}!$D:$D,"<>Cuota Social",{mov}!$D:$D,"<>Inscripción")'
+                f'-SUMIFS({mov}!$F:$F,{mov}!$B:$B,"<"&$A${fila_primer_mes},{mov}!$C:$C,"Egreso")'
+                f'+SUMIFS({cob}!$H:$H,{cob}!$C:$C,"<"&$A${fila_primer_mes},{cob}!$K:$K,"PAGADO")')
     ws["H5"].number_format = MONEDA
     for mes in meses:
         celda_mes = ws.cell(row=fila, column=1, value=mes)
         celda_mes.number_format = MES
         ws.cell(row=fila, column=2).value = (
-            f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,">="&$A{fila},{mov}!$B:$B,"<"&EDATE($A{fila},1),{mov}!$C:$C,"Ingreso")')
+            f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,">="&$A{fila},{mov}!$B:$B,"<"&EDATE($A{fila},1),{mov}!$C:$C,"Ingreso",{mov}!$D:$D,"<>Cuota Social",{mov}!$D:$D,"<>Inscripción")'
+            f'+SUMIFS({cob}!$H:$H,{cob}!$C:$C,">="&$A{fila},{cob}!$C:$C,"<"&EDATE($A{fila},1),{cob}!$K:$K,"PAGADO")')
         ws.cell(row=fila, column=3).value = (
             f'=SUMIFS({mov}!$F:$F,{mov}!$B:$B,">="&$A{fila},{mov}!$B:$B,"<"&EDATE($A{fila},1),{mov}!$C:$C,"Egreso")')
         ws.cell(row=fila, column=4).value = f"=B{fila}-C{fila}"
@@ -200,6 +208,17 @@ def crear(ruta_salida):
         fila += 1
         _header(ws, fila, ["Categoría", "Cantidad", "Subtotal"])
         fila += 1
+        if tipo == "Ingreso":
+            # Las cuotas van en una sola linea, desde cobro_cuotas.
+            ws.cell(row=fila, column=1, value="Cuotas").font = FUENTE_NEGRITA
+            ws.cell(row=fila, column=2).value = (
+                f'=COUNTIFS({cob}!$C:$C,">="&$B$2,{cob}!$C:$C,"<="&$B$3,{cob}!$K:$K,"PAGADO")')
+            ws.cell(row=fila, column=2).number_format = "#,##0"
+            ws.cell(row=fila, column=3).value = (
+                f'=SUMIFS({cob}!$H:$H,{cob}!$C:$C,">="&$B$2,{cob}!$C:$C,"<="&$B$3,{cob}!$K:$K,"PAGADO")')
+            ws.cell(row=fila, column=3).number_format = MONEDA
+            ws.cell(row=fila, column=3).font = FUENTE_NEGRITA
+            fila += 1
         for categoria in categorias:
             ws.cell(row=fila, column=1, value=categoria)
             ws.cell(row=fila, column=2).value = (
@@ -219,9 +238,10 @@ def crear(ruta_salida):
     nota = fila
     ws.merge_cells(start_row=nota, start_column=1, end_row=nota + 2, end_column=6)
     ws.cell(row=nota, column=1).value = (
-        "Notas: los montos salen de las pestañas movimientos_caja (fecha, tipo, categoría, monto) "
-        "y cobro_cuotas (fecha_cobro, estado PAGADO, monto). Para agregar meses, copiá hacia abajo "
-        "la última fila de la tabla mensual con sus fórmulas. Categorías nuevas se agregan como fila nueva en su tabla."
+        "Notas: las cuotas viven solo en cobro_cuotas y aca se suman en una linea; de movimientos_caja "
+        "se toman los ingresos/egresos que no son cuota (las filas espejo viejas categorias Cuota Social/"
+        "Inscripción se excluyen de las formulas). Para agregar meses, copiá hacia abajo la última fila "
+        "de la tabla mensual con sus fórmulas. Categorías nuevas se agregan como fila nueva en su tabla."
     )
     ws.cell(row=nota, column=1).alignment = Alignment(wrap_text=True, vertical="top")
 

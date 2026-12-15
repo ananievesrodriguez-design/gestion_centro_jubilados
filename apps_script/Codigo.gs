@@ -21,7 +21,7 @@
  * Recibe cargas desde docs/admin.html y agrega filas a cobro_cuotas
  * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
-const CLAVE_ADMIN = "CAMBIAR-ESTA-CLAVE-LARGA";
+const CLAVE_ADMIN = "CLAVE";
 const ID_PLANILLA = ""; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit). NUNCA versionar la clave real en el repo.
 
 function doGet(e) {
@@ -266,10 +266,11 @@ function _cargarCuota(p) {
   const reciboManual = String(p.nro_recibo || "").trim();
   const apellido = String(socio.nombre || "").split(",")[0].trim();
   const usadosComprobantes = {};
-  const categoria = tipoConcepto === "inscripcion" ? "Inscripción" : "Cuota Social";
   const metodo = p.metodo_pago || "Efectivo";
   const hoja = _hoja("cobro_cuotas");
-  const caja = _hoja("movimientos_caja");
+  // Modelo contable unico: la cuota vive SOLO en cobro_cuotas (con recibo y
+  // cobrador). NO se crea movimiento espejo en movimientos_caja: el balance
+  // suma las cuotas desde cobro_cuotas en una sola linea (como el balance viejo).
 
   let primerId = null;
   asignaciones.forEach(function (asignacion) {
@@ -288,11 +289,6 @@ function _cargarCuota(p) {
       id, asignacion.comprobante, p.fecha || _iso(fechaCobro), socioId, asignacion.periodo,
       asignacion.mes, asignacion.anio, asignacion.monto, metodo,
       "", "PAGADO", tipoConcepto, p.observaciones || "",
-    ]);
-    caja.appendRow([
-      _proximoId(caja), p.fecha || _iso(fechaCobro), "Ingreso", categoria,
-      "Cobro " + asignacion.periodo + " - Socio: " + socio.nombre,
-      asignacion.monto, asignacion.comprobante, "Sede Central", metodo, id, p.observaciones || "",
     ]);
   });
 
@@ -389,6 +385,9 @@ function _reporte(p) {
     const fecha = _aFecha(f[1]);
     if (!fecha) continue;
     const tipo = String(f[2] || "").trim().toLowerCase();
+    // Espejo historico de una cuota (cuota_id cargado): no suma aca, la cuota
+    // se suma una sola vez desde cobro_cuotas (como el balance_periodic viejo).
+    if (String(f[9] || "").trim() !== "") continue;
     const esIngreso = tipo === "ingreso";
     const esEgreso = tipo === "egreso";
     if (!esIngreso && !esEgreso) continue;
@@ -417,33 +416,8 @@ function _reporte(p) {
     });
   }
 
-  diarioCrudo.sort(function (a, b) { return (a._fecha - b._fecha) || (a._id - b._id); });
-  let saldoCursor = _round2(saldoInicial);
-  const diario = diarioCrudo.map(function (m) {
-    saldoCursor = _round2(saldoCursor + (m.tipo === "Ingreso" ? m.monto : -m.monto));
-    return {
-      fecha: m.fecha, tipo: m.tipo, categoria: m.categoria, concepto: m.concepto,
-      comprobante: m.comprobante, metodo: m.metodo, monto: m.monto,
-      ingreso: m.ingreso, egreso: m.egreso, saldo: saldoCursor, observaciones: m.observaciones,
-    };
-  });
-
-  const porMes = [];
-  let acumulado = _round2(saldoInicial);
-  let anio = desde.getFullYear(), mes = desde.getMonth();
-  while (anio < hasta.getFullYear() || (anio === hasta.getFullYear() && mes <= hasta.getMonth())) {
-    const claveMes = anio + "-" + String(mes + 1).padStart(2, "0");
-    const datosMes = porMesMap[claveMes] || { ingresos: 0, egresos: 0 };
-    const saldoMes = _round2(datosMes.ingresos - datosMes.egresos);
-    acumulado = _round2(acumulado + saldoMes);
-    porMes.push({
-      mes: claveMes, etiqueta: MESES_ES[mes] + " " + anio,
-      ingresos: _round2(datosMes.ingresos), egresos: _round2(datosMes.egresos),
-      saldo: saldoMes, acumulado: acumulado,
-    });
-    mes += 1;
-    if (mes > 11) { mes = 0; anio += 1; }
-  }
+  // El libro diario y la tabla mensual se arman despues de sumar las cuotas
+  // desde cobro_cuotas, para no contarlas dos veces.
 
   // Cuotas por socio en el periodo (detalle como en el balance original)
   const sociosPorId = {};
@@ -460,14 +434,16 @@ function _reporte(p) {
   const cob = _hoja("cobro_cuotas");
   const filasCob = cob.getDataRange().getValues();
   const cuotasMap = {};
-  let cuotasCantidad = 0, cuotasMonto = 0;
+  let cuotasCantidad = 0, cuotasMonto = 0, cuotasAntes = 0;
   for (let i = 1; i < filasCob.length; i++) {
     const c = filasCob[i];
     const estado = String(c[10] || "PAGADO").trim().toLowerCase();
     if (estado !== "pagado") continue;
     const fecha = _aFecha(c[2]);
-    if (!fecha || fecha < desde || fecha > hasta) continue;
+    if (!fecha) continue;
     const monto = _round2(c[7]);
+    if (fecha < desde) { cuotasAntes = _round2(cuotasAntes + monto); continue; }
+    if (fecha > hasta) continue;
     const socioId = String(c[3] || "");
     const socio = sociosPorId[socioId] || { nro_socio: socioId, nombre: "", dni: "" };
     const claveSocio = socioId || socio.nro_socio;
@@ -485,6 +461,18 @@ function _reporte(p) {
     if (periodo) reg._periodos[periodo] = true;
     cuotasCantidad += 1;
     cuotasMonto = _round2(cuotasMonto + monto);
+
+    // La cuota entra una sola vez: al mes (por fecha de cobro) y al libro diario.
+    const claveMesCobro = fecha.getFullYear() + "-" + String(fecha.getMonth() + 1).padStart(2, "0");
+    if (!porMesMap[claveMesCobro]) porMesMap[claveMesCobro] = { ingresos: 0, egresos: 0 };
+    porMesMap[claveMesCobro].ingresos = _round2(porMesMap[claveMesCobro].ingresos + monto);
+    diarioCrudo.push({
+      _fecha: fecha, _id: Number(c[0]) || 0,
+      fecha: _fechaTxt(fecha), tipo: "Ingreso", categoria: "Cuotas",
+      concepto: "Cobro " + periodo + " - Socio: " + socio.nombre,
+      comprobante: String(c[1] || ""), metodo: String(c[8] || ""), monto: monto,
+      ingreso: monto, egreso: 0, observaciones: String(c[12] || ""),
+    });
   }
   const cuotasPorSocio = Object.keys(cuotasMap).map(function (claveSocio) {
     const reg = cuotasMap[claveSocio];
@@ -496,6 +484,35 @@ function _reporte(p) {
     };
   }).sort(function (a, b) { return b.total - a.total; });
 
+  const saldoInicialTotal = _round2(saldoInicial + cuotasAntes);
+  diarioCrudo.sort(function (a, b) { return (a._fecha - b._fecha) || (a._id - b._id); });
+  let saldoCursor = saldoInicialTotal;
+  const diario = diarioCrudo.map(function (m) {
+    saldoCursor = _round2(saldoCursor + (m.tipo === "Ingreso" ? m.monto : -m.monto));
+    return {
+      fecha: m.fecha, tipo: m.tipo, categoria: m.categoria, concepto: m.concepto,
+      comprobante: m.comprobante, metodo: m.metodo, monto: m.monto,
+      ingreso: m.ingreso, egreso: m.egreso, saldo: saldoCursor, observaciones: m.observaciones,
+    };
+  });
+
+  const porMes = [];
+  let acumulado = saldoInicialTotal;
+  let anio = desde.getFullYear(), mes = desde.getMonth();
+  while (anio < hasta.getFullYear() || (anio === hasta.getFullYear() && mes <= hasta.getMonth())) {
+    const claveMes = anio + "-" + String(mes + 1).padStart(2, "0");
+    const datosMes = porMesMap[claveMes] || { ingresos: 0, egresos: 0 };
+    const saldoMes = _round2(datosMes.ingresos - datosMes.egresos);
+    acumulado = _round2(acumulado + saldoMes);
+    porMes.push({
+      mes: claveMes, etiqueta: MESES_ES[mes] + " " + anio,
+      ingresos: _round2(datosMes.ingresos), egresos: _round2(datosMes.egresos),
+      saldo: saldoMes, acumulado: acumulado,
+    });
+    mes += 1;
+    if (mes > 11) { mes = 0; anio += 1; }
+  }
+
   const porCategoria = function (mapa) {
     return Object.keys(mapa).map(function (k) { return mapa[k]; })
       .sort(function (a, b) { return b.total - a.total; });
@@ -503,13 +520,16 @@ function _reporte(p) {
 
   return {
     ok: true, desde: _iso(desde), hasta: _iso(hasta),
-    saldoInicial: _round2(saldoInicial),
-    totalIngresos: _round2(totalIngresos), totalEgresos: _round2(totalEgresos),
-    saldoNeto: _round2(totalIngresos - totalEgresos),
-    saldoCierre: _round2(saldoInicial + totalIngresos - totalEgresos),
+    saldoInicial: saldoInicialTotal,
+    totalIngresosMovimientos: _round2(totalIngresos),
+    totalIngresos: _round2(totalIngresos + cuotasMonto), totalEgresos: _round2(totalEgresos),
+    saldoNeto: _round2(totalIngresos + cuotasMonto - totalEgresos),
+    saldoCierre: _round2(saldoInicialTotal + totalIngresos + cuotasMonto - totalEgresos),
     cuotasCantidad: cuotasCantidad, cuotasMonto: _round2(cuotasMonto),
     porMes: porMes,
-    ingresosPorCategoria: porCategoria(catIngreso),
+    ingresosPorCategoria: [
+      { categoria: "Cuotas", cantidad: cuotasCantidad, total: _round2(cuotasMonto) },
+    ].concat(porCategoria(catIngreso)),
     egresosPorCategoria: porCategoria(catEgreso),
     cuotasPorSocio: cuotasPorSocio,
     diario: diario,

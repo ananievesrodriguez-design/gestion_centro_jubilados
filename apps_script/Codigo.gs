@@ -120,20 +120,31 @@ function _proximoId(hoja) {
   return maximo + 1;
 }
 
-function _buscarSocioId(nroSocio) {
+function _buscarSocio(nroSocio) {
   const hoja = _hoja("socios");
   const ultima = hoja.getLastRow();
   if (ultima < 2) return null;
-  // Columnas: A=id, B=nro_socio (segun el Excel exportado)
-  const valores = hoja.getRange(2, 1, ultima - 1, 2).getValues();
+  // Columnas: A=id, B=nro_socio, C=apellido, D=nombre (segun el Excel exportado)
+  const valores = hoja.getRange(2, 1, ultima - 1, 4).getValues();
   const buscado = String(nroSocio || "").replace(/\D/g, "");
   if (!buscado) return null;
   for (let i = 0; i < valores.length; i++) {
     const id = String(valores[i][0]).replace(/\D/g, "");
     const nro = String(valores[i][1]).replace(/\D/g, "");
-    if (nro === buscado || id === buscado) return valores[i][0];
+    if (nro === buscado || id === buscado) {
+      return {
+        id: valores[i][0],
+        nombre: (String(valores[i][2] || "") + ", " + String(valores[i][3] || ""))
+          .trim().replace(/,$/, ""),
+      };
+    }
   }
   return null;
+}
+
+function _buscarSocioId(nroSocio) {
+  const socio = _buscarSocio(nroSocio);
+  return socio ? socio.id : null;
 }
 
 function _numero(valor, campo) {
@@ -146,25 +157,114 @@ function _numero(valor, campo) {
 // id, nro_recibo, fecha_cobro, socio_id, periodo, mes, anio, monto,
 // metodo_pago, cobrador_id, estado, tipo_concepto, observaciones
 function _cargarCuota(p) {
-  const socioId = _buscarSocioId(p.nro_socio);
-  if (socioId === null) throw new Error("Socio no encontrado: " + p.nro_socio);
-  const monto = _numero(p.monto, "monto");
-  const hoja = _hoja("cobro_cuotas");
-  const id = _proximoId(hoja);
-  hoja.appendRow([
-    id, p.nro_recibo || "", p.fecha || "", socioId, p.periodo || "",
-    Number(p.mes) || "", Number(p.anio) || "", monto, p.metodo_pago || "Efectivo",
-    "", "PAGADO", p.tipo_concepto || "Cuota Social", p.observaciones || "",
-  ]);
+  // Replica registrar_cuota de la app Flask: divide el total en N meses,
+  // una fila por mes en cobro_cuotas + su movimiento de caja por mes,
+  // y avisa si algun mes ya figura pagado.
+  const socio = _buscarSocio(p.nro_socio);
+  if (!socio) throw new Error("Socio no encontrado: " + p.nro_socio);
+  const socioId = socio.id;
+  const montoTotal = _round2(_numero(p.monto, "monto"));
+  if (!(montoTotal > 0)) throw new Error("El monto debe ser mayor que cero");
 
-  // Su movimiento de caja (Ingreso / Cuota Social), como en la app original.
+  let tipoConcepto = String(p.tipo_concepto || "cuota_mensual").trim();
+  if (tipoConcepto === "Cuota Social") tipoConcepto = "cuota_mensual"; // compat. v1
+  const validos = ["cuota_mensual", "cuota_semestral", "cuota_anual",
+                   "cuota_personalizada", "inscripcion", "otro"];
+  if (validos.indexOf(tipoConcepto) < 0) tipoConcepto = "cuota_mensual";
+
+  const fechaCobro = _aFecha(p.fecha) || new Date();
+  let asignaciones = [];
+
+  if (tipoConcepto === "inscripcion" || tipoConcepto === "otro") {
+    const periodo = tipoConcepto === "inscripcion"
+      ? "Inscripción " + fechaCobro.getFullYear()
+      : String(p.periodo || "").trim();
+    if (!periodo) throw new Error("Debe indicar el período que se está cobrando");
+    asignaciones = [{
+      periodo: periodo, mes: "", anio: fechaCobro.getFullYear(), monto: montoTotal,
+    }];
+  } else {
+    const porConcepto = {cuota_mensual: 1, cuota_semestral: 6, cuota_anual: 12};
+    let cantidad = Number(p.cantidad_meses);
+    if (!cantidad) cantidad = porConcepto[tipoConcepto] || 1;
+    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 12) {
+      throw new Error("La cantidad de meses debe estar entre 1 y 12");
+    }
+    const inicio = String(p.mes_inicio || "").match(/^(\d{4})-(\d{2})$/);
+    if (!inicio) throw new Error("Seleccione el primer mes que cubrirá el pago");
+    let anioP = Number(inicio[1]), mesP = Number(inicio[2]);
+    if (!mesP || mesP < 1 || mesP > 12) throw new Error("Seleccione el primer mes que cubrirá el pago");
+    const periodos = [];
+    for (let i = 0; i < cantidad; i++) {
+      periodos.push([anioP, mesP]);
+      mesP += 1;
+      if (mesP > 12) { mesP = 1; anioP += 1; }
+    }
+
+    // Control de meses ya pagados (mismo criterio que la matriz)
+    const hojaCobros = _hoja("cobro_cuotas");
+    const filasCobros = hojaCobros.getDataRange().getValues();
+    const yaPagados = {};
+    for (let i = 1; i < filasCobros.length; i++) {
+      const c = filasCobros[i];
+      if (String(c[3]) !== String(socioId)) continue;
+      const estado = String(c[10] || "").trim().toLowerCase();
+      if (estado && estado !== "pagado") continue;
+      const cubiertos = _periodosCubiertos({
+        periodo: c[4], mes: c[5], anio: c[6], fecha: _aFecha(c[2]),
+      });
+      cubiertos.forEach(function (par) { yaPagados[par[0] + "-" + par[1]] = true; });
+    }
+    for (let i = 0; i < periodos.length; i++) {
+      if (yaPagados[periodos[i][0] + "-" + periodos[i][1]]) {
+        throw new Error("El período " + MESES_ES[periodos[i][1] - 1] + " " + periodos[i][0]
+          + " ya figura pagado. Revise los meses seleccionados");
+      }
+    }
+
+    const importePorMes = _round2(montoTotal / cantidad);
+    let resto = montoTotal;
+    asignaciones = periodos.map(function (par, idx) {
+      const importe = idx === periodos.length - 1 ? _round2(resto) : importePorMes;
+      resto = _round2(resto - importePorMes);
+      return {
+        periodo: MESES_ES[par[1] - 1] + " " + par[0],
+        mes: par[1], anio: par[0], monto: importe,
+      };
+    });
+  }
+
+  let nroRecibo = String(p.nro_recibo || "").trim();
+  if (asignaciones.length > 1 && !nroRecibo) {
+    nroRecibo = "AUTO-" + Math.random().toString(36).slice(2, 10).toUpperCase();
+  }
+  const categoria = tipoConcepto === "inscripcion" ? "Inscripción" : "Cuota Social";
+  const metodo = p.metodo_pago || "Efectivo";
+  const hoja = _hoja("cobro_cuotas");
   const caja = _hoja("movimientos_caja");
-  caja.appendRow([
-    _proximoId(caja), p.fecha || "", "Ingreso", "Cuota Social",
-    "Cuota socio N° " + p.nro_socio, monto, p.nro_recibo || "", "",
-    p.metodo_pago || "Efectivo", id, p.observaciones || "",
-  ]);
-  return { ok: true, tipo: "cuota", id: id, socio_id: socioId };
+
+  let primerId = null;
+  asignaciones.forEach(function (asignacion) {
+    const id = _proximoId(hoja);
+    if (primerId === null) primerId = id;
+    hoja.appendRow([
+      id, nroRecibo, p.fecha || _iso(fechaCobro), socioId, asignacion.periodo,
+      asignacion.mes, asignacion.anio, asignacion.monto, metodo,
+      "", "PAGADO", tipoConcepto, p.observaciones || "",
+    ]);
+    caja.appendRow([
+      _proximoId(caja), p.fecha || _iso(fechaCobro), "Ingreso", categoria,
+      "Cobro " + asignacion.periodo + " - Socio: " + socio.nombre,
+      asignacion.monto, nroRecibo, "Sede Central", metodo, id, p.observaciones || "",
+    ]);
+  });
+
+  return {
+    ok: true, tipo: "cuota", id: primerId, socio_id: socioId,
+    cantidad: asignaciones.length, total: montoTotal,
+    primerPeriodo: asignaciones[0] ? asignaciones[0].periodo : "",
+    ultimoPeriodo: asignaciones.length ? asignaciones[asignaciones.length - 1].periodo : "",
+  };
 }
 
 // Orden de columnas movimientos_caja:

@@ -63,18 +63,52 @@ $("tabEgreso").addEventListener("click", () => {
 
 /* ---------- Defaults y autocompletado de socio ---------- */
 let sociosPorNro = new Map();
-function armarOpcionesMes() {
-    const select = $("cuotaMes");
-    MESES.forEach((nombre, i) => {
-        const opcion = document.createElement("option");
-        opcion.value = String(i + 1); opcion.textContent = nombre;
-        select.appendChild(opcion);
-    });
+function periodosDesde(mesInicioValor, cantidad) {
+    const m = String(mesInicioValor || "").match(/^(\d{4})-(\d{2})$/);
+    if (!m) return null;
+    let anio = Number(m[1]), mes = Number(m[2]);
+    if (!mes || mes < 1 || mes > 12) return null;
+    const salida = [];
+    for (let i = 0; i < cantidad; i++) {
+        salida.push({anio, mes, etiqueta: `${MESES[mes - 1]} ${anio}`});
+        mes += 1;
+        if (mes > 12) { mes = 1; anio += 1; }
+    }
+    return salida;
 }
-function actualizarPeriodo() {
-    const mes = Number($("cuotaMes").value || new Date().getMonth() + 1);
-    const anio = $("cuotaAnio").value || new Date().getFullYear();
-    $("cuotaPeriodo").value = `${MESES[mes - 1]} ${anio}`;
+function actualizarVistaPrevia() {
+    const caja = $("vistaPreviaPeriodo");
+    if ($("cuotaTipoConcepto").value === "inscripcion") {
+        caja.textContent = "Pago único de inscripción (sin reparto por meses).";
+        return;
+    }
+    const cantidad = Number($("cantidadMeses").value);
+    const total = Number($("cuotaMonto").value);
+    const periodos = periodosDesde($("mesInicio").value, Math.floor(cantidad));
+    if (!periodos || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 12) {
+        caja.textContent = "Elegí cuántos meses cubre y el primer mes.";
+        return;
+    }
+    if (!(total > 0)) {
+        caja.textContent = `Cubre ${periodos.map((p) => p.etiqueta).join(", ")}. Escribí el total que paga el socio.`;
+        return;
+    }
+    const porMes = Math.round((total / cantidad) * 100) / 100;
+    const dinero = (n) => "$" + Number(n).toLocaleString("es-AR", {minimumFractionDigits: 2});
+    caja.textContent = cantidad === 1
+        ? `${periodos[0].etiqueta}: ${dinero(total)}.`
+        : `Se reparte en ${cantidad} meses de ${dinero(porMes)} cada uno: ${periodos.map((p) => p.etiqueta).join(", ")}.`;
+}
+function aplicarConceptoCuota() {
+    const tipo = $("cuotaTipoConcepto").value;
+    const esInscripcion = tipo === "inscripcion";
+    $("grupoCantidadMeses").hidden = esInscripcion;
+    $("avisoInscripcion").hidden = !esInscripcion;
+    const cantidades = {cuota_mensual: 1, cuota_semestral: 6, cuota_anual: 12};
+    if (cantidades[tipo]) $("cantidadMeses").value = String(cantidades[tipo]);
+    const monto = $("cuotaTipoConcepto").selectedOptions[0]?.dataset.monto;
+    if (monto) $("cuotaMonto").value = monto;
+    actualizarVistaPrevia();
 }
 function normalizarTexto(s) {
     return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -227,12 +261,11 @@ document.querySelectorAll("#formCuota .clave-input").forEach((campo) => {
         if (clave) cargarSociosProtegidos(clave).then(() => actualizarDesdeBusqueda()).catch(() => {});
     });
 });
-$("cuotaTipoConcepto").addEventListener("change", (evento) => {
-    const monto = evento.target.selectedOptions[0]?.dataset.monto;
-    if (monto) $("cuotaMonto").value = monto;
-});
-$("cuotaMes").addEventListener("change", actualizarPeriodo);
-$("cuotaAnio").addEventListener("input", actualizarPeriodo);
+$("cuotaTipoConcepto").addEventListener("change", aplicarConceptoCuota);
+$("cantidadMeses").addEventListener("input", actualizarVistaPrevia);
+$("mesInicio").addEventListener("input", actualizarVistaPrevia);
+$("mesInicio").addEventListener("change", actualizarVistaPrevia);
+$("cuotaMonto").addEventListener("input", actualizarVistaPrevia);
 
 /* ---------- Envio ---------- */
 function mostrarEstado(texto, tipo) {
@@ -321,10 +354,9 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
     } else { aviso.hidden = true; }
     const ahora = new Date();
     $("cuotaFecha").value = hoyISO(); $("movFecha").value = hoyISO();
-    armarOpcionesMes();
-    $("cuotaMes").value = String(ahora.getMonth() + 1);
-    $("cuotaAnio").value = String(ahora.getFullYear());
-    actualizarPeriodo();
+    $("mesInicio").value = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
+    $("cantidadMeses").value = "1";
     $("cuotaMonto").value = "2000";
+    aplicarConceptoCuota();
     cargarSocios();
 })();

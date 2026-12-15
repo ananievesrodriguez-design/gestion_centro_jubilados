@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Administración — Centro de Jubilados El Alto</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/admin.css?v=1">
+    <link rel="stylesheet" href="css/admin.css?v=2">
 </head>
 <body>
 <header class="admin-topbar">
@@ -30,10 +30,10 @@
     <form id="formCuota" novalidate>
         <input type="hidden" name="tipo_form" value="cuota">
         <div class="campo">
-            <label for="socioBusqueda">Socio (buscá por número o nombre)</label>
-            <input type="text" id="socioBusqueda" name="socio_texto" list="sociosLista"
-                   placeholder="Ej.: 1 o Eusebia" autocomplete="off" required>
-            <datalist id="sociosLista"></datalist>
+            <label for="socioBusqueda">Socio (buscá por número, nombre o apellido)</label>
+            <input type="text" id="socioBusqueda" name="socio_texto"
+                   placeholder="Ej.: 1, Eusebia o Agudo" autocomplete="off" required>
+            <div id="socioSugerencias" class="sugerencias" hidden></div>
             <input type="hidden" id="socioNro" name="nro_socio">
             <p class="seleccionado" id="socioSeleccionado" aria-live="polite"></p>
         </div>
@@ -158,6 +158,6 @@
     </details>
 </main>
 
-<script src="js/admin.js?v=4"></script>
+<script src="js/admin.js?v=5"></script>
 </body>
 </html>

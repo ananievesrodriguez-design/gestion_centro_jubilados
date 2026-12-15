@@ -76,33 +76,156 @@ function actualizarPeriodo() {
     const anio = $("cuotaAnio").value || new Date().getFullYear();
     $("cuotaPeriodo").value = `${MESES[mes - 1]} ${anio}`;
 }
+function normalizarTexto(s) {
+    return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+function registrarSocio(nro, primerNombre, nombreCompleto) {
+    const texto = String(nro ?? "").trim();
+    if (!texto) return;
+    const previo = sociosPorNro.get(texto) || {};
+    sociosPorNro.set(texto, {
+        nro_socio: texto,
+        primer_nombre: primerNombre || previo.primer_nombre || "",
+        nombreCompleto: nombreCompleto || previo.nombreCompleto || primerNombre || "",
+    });
+}
+function nombreVisibleDe(socio) {
+    return socio.nombreCompleto || socio.primer_nombre || String(socio.nro_socio);
+}
+/* Lista publica de respaldo (datos.json: numero + primer nombre). */
 async function cargarSocios() {
     try {
         const respuesta = await fetch("datos.json", {cache: "no-cache"});
         if (!respuesta.ok) throw new Error("datos.json");
         const datos = await respuesta.json();
-        const lista = $("sociosLista");
         (datos.consulta || []).forEach((socio) => {
-            const texto = `${socio.nro_socio}`.trim();
-            if (!texto) return;
-            sociosPorNro.set(texto, socio);
-            const opcion = document.createElement("option");
-            opcion.value = texto;
-            opcion.label = `Socio N° ${texto} — ${socio.primer_nombre || ""}`;
-            lista.appendChild(opcion);
+            registrarSocio(socio.nro_socio, socio.primer_nombre, socio.primer_nombre);
         });
     } catch (error) { /* sin lista: se puede cargar igual escribiendo el numero */ }
 }
+/* Lista protegida (Apps Script, con clave): nombres completos para buscar por apellido. */
+let promesaSociosProtegidos = null;
+let claveSociosProtegidos = "";
+async function cargarSociosProtegidos(clave) {
+    if (!clave || !CONFIG.endpoint) return false;
+    if (claveSociosProtegidos === clave && sociosPorNro.size && promesaSociosProtegidos) {
+        return promesaSociosProtegidos;
+    }
+    promesaSociosProtegidos = (async () => {
+        const resultado = await pedirJsonpParams(new URLSearchParams({socios: "1", clave}));
+        if (!resultado || !resultado.ok) throw new Error((resultado && resultado.error) || "sin respuesta");
+        (resultado.socios || []).forEach((socio) => {
+            const partes = String(socio.nombre || "").split(",").map((p) => p.trim());
+            const primerNombre = (partes[1] || socio.nombre || "").split(/\s+/)[0] || "";
+            registrarSocio(socio.nro_socio, primerNombre, socio.nombre);
+        });
+        claveSociosProtegidos = clave;
+        return true;
+    })();
+    try { return await promesaSociosProtegidos; }
+    catch (error) { promesaSociosProtegidos = null; throw error; }
+}
+function candidatosSocios(texto) {
+    const consulta = normalizarTexto(texto);
+    const digitos = String(texto || "").replace(/\D/g, "");
+    if (!consulta && !digitos) return [];
+    const puntajes = [];
+    sociosPorNro.forEach((socio) => {
+        const nro = String(socio.nro_socio);
+        const nombreNorm = normalizarTexto(socio.nombreCompleto || socio.primer_nombre || "");
+        const primerNorm = normalizarTexto(socio.primer_nombre || "");
+        let rango = 99;
+        if (digitos && nro === digitos) rango = 0;
+        else if (digitos && nro.startsWith(digitos)) rango = 1;
+        else if (consulta && nombreNorm.startsWith(consulta)) rango = 2;
+        else if (consulta && (nombreNorm.includes(consulta) || primerNorm.includes(consulta))) rango = 3;
+        if (rango < 99) puntajes.push({socio, rango});
+    });
+    puntajes.sort((a, b) => (a.rango - b.rango) ||
+        nombreVisibleDe(a.socio).localeCompare(nombreVisibleDe(b.socio), "es"));
+    return puntajes.slice(0, 8).map((p) => p.socio);
+}
 function resolverSocio(texto) {
     const limpio = String(texto || "").trim();
+    if (!limpio) return null;
     if (sociosPorNro.has(limpio)) return sociosPorNro.get(limpio);
-    const porDigitos = limpio.replace(/\D/g, "");
-    return sociosPorNro.get(porDigitos) || null;
+    const alPrincipio = limpio.match(/^(\d+)\b/);
+    if (alPrincipio && sociosPorNro.has(alPrincipio[1]) &&
+        (limpio.length === alPrincipio[1].length || /^[\s\u2014-]/.test(limpio.slice(alPrincipio[1].length)))) {
+        return sociosPorNro.get(alPrincipio[1]);
+    }
+    const consulta = normalizarTexto(limpio);
+    let exacto = null, ambiguo = false;
+    sociosPorNro.forEach((socio) => {
+        const completo = normalizarTexto(socio.nombreCompleto || "");
+        const primer = normalizarTexto(socio.primer_nombre || "");
+        if (completo === consulta || primer === consulta) {
+            if (exacto && exacto.nro_socio !== socio.nro_socio) ambiguo = true;
+            exacto = socio;
+        }
+    });
+    if (exacto && !ambiguo) return exacto;
+    const candidatos = candidatosSocios(limpio);
+    return candidatos.length === 1 ? candidatos[0] : null;
 }
-$("socioBusqueda").addEventListener("input", (evento) => {
-    const socio = resolverSocio(evento.target.value);
+function seleccionarSocio(socio) {
+    $("socioBusqueda").value = nombreVisibleDe(socio);
+    $("socioNro").value = String(socio.nro_socio);
+    $("socioSeleccionado").textContent = `Socio N° ${socio.nro_socio} — ${nombreVisibleDe(socio)}`;
+    $("socioSugerencias").hidden = true;
+    $("socioSugerencias").innerHTML = "";
+}
+function actualizarDesdeBusqueda() {
+    const socio = resolverSocio($("socioBusqueda").value);
     $("socioNro").value = socio ? String(socio.nro_socio) : "";
-    $("socioSeleccionado").textContent = socio ? `Socio N° ${socio.nro_socio} — ${socio.primer_nombre}` : "";
+    $("socioSeleccionado").textContent =
+        socio ? `Socio N° ${socio.nro_socio} — ${nombreVisibleDe(socio)}` : "";
+    return socio;
+}
+function mostrarSugerencias() {
+    const caja = $("socioSugerencias");
+    const lista = candidatosSocios($("socioBusqueda").value);
+    if (!String($("socioBusqueda").value || "").trim() || !lista.length) {
+        caja.hidden = true; caja.innerHTML = ""; return;
+    }
+    caja.innerHTML = "";
+    lista.forEach((socio) => {
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.dataset.nro = String(socio.nro_socio);
+        boton.textContent = `Socio N° ${socio.nro_socio} — ${nombreVisibleDe(socio)}`;
+        caja.appendChild(boton);
+    });
+    caja.hidden = false;
+}
+$("socioSugerencias").addEventListener("pointerdown", (evento) => {
+    const boton = evento.target.closest("button[data-nro]");
+    if (!boton) return;
+    evento.preventDefault();
+    const socio = sociosPorNro.get(boton.dataset.nro);
+    if (socio) seleccionarSocio(socio);
+});
+$("socioBusqueda").addEventListener("input", () => {
+    actualizarDesdeBusqueda();
+    mostrarSugerencias();
+    // Con clave ya escrita, traer la lista completa (apellidos) una sola vez.
+    const clave = document.querySelector("#formCuota .clave-input")?.value.trim() || "";
+    const texto = $("socioBusqueda").value;
+    if (clave && texto.trim().length >= 2 && claveSociosProtegidos !== clave) {
+        cargarSociosProtegidos(clave)
+            .then(() => { actualizarDesdeBusqueda(); mostrarSugerencias(); })
+            .catch(() => { /* sigue la lista publica */ });
+    }
+});
+$("socioBusqueda").addEventListener("focus", mostrarSugerencias);
+$("socioBusqueda").addEventListener("blur", () => setTimeout(() => {
+    $("socioSugerencias").hidden = true;
+}, 180));
+document.querySelectorAll("#formCuota .clave-input").forEach((campo) => {
+    campo.addEventListener("change", () => {
+        const clave = campo.value.trim();
+        if (clave) cargarSociosProtegidos(clave).then(() => actualizarDesdeBusqueda()).catch(() => {});
+    });
 });
 $("cuotaTipoConcepto").addEventListener("change", (evento) => {
     const monto = evento.target.selectedOptions[0]?.dataset.monto;
@@ -119,7 +242,7 @@ function mostrarEstado(texto, tipo) {
 }
 /* Apps Script no manda cabeceras CORS: se envia por JSONP (<script>) para poder
    leer la respuesta real {ok:true} o {ok:false, error:"..."} del conector. */
-function enviarPorJsonp(form, clave) {
+function pedirJsonpParams(params) {
     return new Promise((resolve, reject) => {
         const nombreCallback = `centroCb${Date.now()}`;
         const script = document.createElement("script");
@@ -127,12 +250,15 @@ function enviarPorJsonp(form, clave) {
         const timer = setTimeout(() => { limpiar(); reject(new Error("timeout")); }, 25000);
         window[nombreCallback] = (resultado) => { clearTimeout(timer); limpiar(); resolve(resultado); };
         script.onerror = () => { clearTimeout(timer); limpiar(); reject(new Error("error de red")); };
-        const params = new URLSearchParams(new FormData(form));
-        params.set("clave", clave);
         params.set("callback", nombreCallback);
         script.src = `${CONFIG.endpoint}?${params.toString()}`;
         document.body.appendChild(script);
     });
+}
+function enviarPorJsonp(form, clave) {
+    const params = new URLSearchParams(new FormData(form));
+    params.set("clave", clave);
+    return pedirJsonpParams(params);
 }
 async function enviarFormulario(form) {
     const clave = claveCompleta(form);
@@ -160,8 +286,17 @@ async function enviarFormulario(form) {
 }
 $("formCuota").addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    const socio = resolverSocio($("socioBusqueda").value);
-    if (!socio) { mostrarEstado("Elegí un socio de la lista (buscá por número o nombre).", "error"); return; }
+    let socio = resolverSocio($("socioBusqueda").value);
+    if (!socio) {
+        // ultimo intento: traer la lista protegida con la clave escrita y re-resolver
+        const clave = evento.target.querySelector(".clave-input")?.value.trim() || "";
+        if (clave) {
+            try { await cargarSociosProtegidos(clave); } catch (e) { /* sigue con lo que haya */ }
+            socio = resolverSocio($("socioBusqueda").value);
+            if (socio) seleccionarSocio(socio);
+        }
+    }
+    if (!socio) { mostrarEstado("Elegí un socio de la lista (buscá por número, nombre o apellido y tocá su nombre).", "error"); return; }
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     if (await enviarFormulario(evento.target)) {
         $("cuotaRecibo").value = ""; $("cuotaObs").value = "";

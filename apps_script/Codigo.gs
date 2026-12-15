@@ -46,6 +46,9 @@ function doGet(e) {
   if (p.callback && p.matriz) {
     return _jsonp(p.callback, _matrizSeguro(p));
   }
+  if (p.callback && p.socios) {
+    return _jsonp(p.callback, _sociosListaSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -503,4 +506,27 @@ function _matriz(p) {
     planilla: planilla.getName(),
     socios: socios,
   };
+}
+
+/* ---------------- Lista de socios para el buscador de carga (protegida) ---------------- */
+function _sociosListaSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const filas = _hoja("socios").getDataRange().getValues();
+    const socios = [];
+    for (let i = 1; i < filas.length; i++) {
+      const s = filas[i];
+      const estadoSocio = String(s[10] || "Activo").trim().toLowerCase();
+      if (estadoSocio === "baja") continue;
+      socios.push({
+        nro_socio: String(s[1] || s[0] || ""),
+        nombre: (String(s[2] || "").toUpperCase() + ", " + String(s[3] || ""))
+          .trim().replace(/,$/, ""),
+      });
+    }
+    socios.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
+    return { ok: true, socios: socios };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }

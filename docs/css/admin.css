@@ -25,6 +25,11 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .campo input:focus, .campo select:focus { outline: 3px solid #e3a72f; outline-offset: 1px; border-color: #145b83; }
 .fila-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .seleccionado { margin: .35rem 0 0; color: #24734f; font-weight: 700; min-height: 1.2em; }
+.sugerencias { margin-top: .4rem; border: 2px solid #ccd8e0; border-radius: 12px; overflow: hidden; background: #fff; }
+.sugerencias button { display: block; width: 100%; min-height: 52px; padding: .55rem .8rem; text-align: left;
+  border: 0; border-bottom: 1px solid #e7edf1; background: #fff; font-size: 1.02rem; color: #17324d; cursor: pointer; }
+.sugerencias button:last-child { border-bottom: 0; }
+.sugerencias button:active { background: #edf4f6; }
 .btn-guardar { width: 100%; min-height: 62px; border: 0; border-radius: 14px; margin-top: .4rem;
   background: #24734f; color: #fff; font-size: 1.15rem; font-weight: 800; cursor: pointer; }
 .btn-guardar:active { transform: translateY(1px); }

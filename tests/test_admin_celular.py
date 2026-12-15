@@ -34,6 +34,17 @@ class TestAdminCelular(unittest.TestCase):
         self.assertIn("endpoint:", js)
         self.assertIn("enviarPorJsonp", js)  # lee la respuesta real de Apps Script
 
+    def test_buscador_de_socios_visible_y_tactil(self):
+        html = leer("docs/admin.html")
+        self.assertIn('id="socioSugerencias"', html)
+        self.assertNotIn('id="sociosLista"', html)  # sin datalist nativo (no anda en el celular)
+        js = leer("docs/js/admin.js")
+        self.assertIn("candidatosSocios", js)
+        self.assertIn("cargarSociosProtegidos", js)
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("p.socios", gs)
+        self.assertIn("_sociosListaSeguro", gs)
+
     def test_portal_enlaza_a_la_administracion(self):
         self.assertIn('href="admin.html"', leer("docs/index.html"))
 

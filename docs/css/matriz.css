@@ -16,6 +16,12 @@
   background: #d1f2d9; color: #198754; border: 1px solid #a3e9b9; font-weight: 800; line-height: 1.05; }
 .check-pagado .mes-monto { font-size: .62rem; font-weight: 700; }
 .guion-pendiente { color: #ced4da; font-size: 1.15rem; font-weight: 700; }
+.celda-cargar { display: inline-flex; align-items: center; justify-content: center; min-width: 42px;
+  min-height: 38px; border-radius: 8px; border: 1.5px dashed #ced4da; background: #f8f9fa;
+  text-decoration: none; }
+.celda-cargar:active { background: #d1f2d9; }
+.nombre-link { color: #145b83; text-decoration: none; }
+.nombre-link:active { text-decoration: underline; }
 .check-inscripcion { display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 8px; background: #fef3c7; color: #b45309;
   border: 1px solid #fde68a; font-weight: 800; }

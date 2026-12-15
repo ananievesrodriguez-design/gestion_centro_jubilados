@@ -63,6 +63,7 @@ $("tabEgreso").addEventListener("click", () => {
 
 /* ---------- Defaults y autocompletado de socio ---------- */
 let sociosPorNro = new Map();
+let seleccionPendiente = null; // viene de la matriz: {socio, mes, cantidad, concepto}
 function periodosDesde(mesInicioValor, cantidad) {
     const m = String(mesInicioValor || "").match(/^(\d{4})-(\d{2})$/);
     if (!m) return null;
@@ -135,6 +136,7 @@ async function cargarSocios() {
         (datos.consulta || []).forEach((socio) => {
             registrarSocio(socio.nro_socio, socio.primer_nombre, socio.primer_nombre);
         });
+        aplicarSeleccionPendiente();
     } catch (error) { /* sin lista: se puede cargar igual escribiendo el numero */ }
 }
 /* Lista protegida (Apps Script, con clave): nombres completos para buscar por apellido. */
@@ -154,6 +156,7 @@ async function cargarSociosProtegidos(clave) {
             registrarSocio(socio.nro_socio, primerNombre, socio.nombre);
         });
         claveSociosProtegidos = clave;
+        aplicarSeleccionPendiente();
         return true;
     })();
     try { return await promesaSociosProtegidos; }
@@ -209,6 +212,36 @@ function seleccionarSocio(socio) {
     $("socioSugerencias").hidden = true;
     $("socioSugerencias").innerHTML = "";
 }
+function aplicarSeleccionPendiente() {
+    if (!seleccionPendiente) return false;
+    const socio = sociosPorNro.get(String(seleccionPendiente.socio)) ||
+        resolverSocio(String(seleccionPendiente.socio));
+    if (!socio) return false;
+    const pend = seleccionPendiente;
+    seleccionarSocio(socio);
+    if (pend.concepto) {
+        $("cuotaTipoConcepto").value = pend.concepto;
+        aplicarConceptoCuota();
+    }
+    if (pend.mes) $("mesInicio").value = pend.mes;
+    if (pend.cantidad) $("cantidadMeses").value = pend.cantidad;
+    actualizarVistaPrevia();
+    const primero = periodosDesde($("mesInicio").value, 1);
+    const etiquetaMes = primero && primero[0] ? primero[0].etiqueta : "";
+    const mesesTxt = Number(pend.cantidad) > 1
+        ? `de ${pend.cantidad} meses desde ${etiquetaMes}`
+        : etiquetaMes;
+    mostrarEstado(`Cargando cuota ${mesesTxt} para ${nombreVisibleDe(socio)}. Revisá y tocá Guardar.`, "");
+    $("formCuota").scrollIntoView({behavior: "smooth", block: "start"});
+    seleccionPendiente = null;
+    return true;
+}
+function refrescarBusqueda() {
+    if (!aplicarSeleccionPendiente()) {
+        actualizarDesdeBusqueda();
+        mostrarSugerencias();
+    }
+}
 function actualizarDesdeBusqueda() {
     const socio = resolverSocio($("socioBusqueda").value);
     $("socioNro").value = socio ? String(socio.nro_socio) : "";
@@ -247,7 +280,7 @@ $("socioBusqueda").addEventListener("input", () => {
     const texto = $("socioBusqueda").value;
     if (clave && texto.trim().length >= 2 && claveSociosProtegidos !== clave) {
         cargarSociosProtegidos(clave)
-            .then(() => { actualizarDesdeBusqueda(); mostrarSugerencias(); })
+            .then(() => refrescarBusqueda())
             .catch(() => { /* sigue la lista publica */ });
     }
 });
@@ -258,7 +291,7 @@ $("socioBusqueda").addEventListener("blur", () => setTimeout(() => {
 document.querySelectorAll("#formCuota .clave-input").forEach((campo) => {
     campo.addEventListener("change", () => {
         const clave = campo.value.trim();
-        if (clave) cargarSociosProtegidos(clave).then(() => actualizarDesdeBusqueda()).catch(() => {});
+        if (clave) cargarSociosProtegidos(clave).then(() => refrescarBusqueda()).catch(() => {});
     });
 });
 $("cuotaTipoConcepto").addEventListener("change", aplicarConceptoCuota);
@@ -333,7 +366,13 @@ $("formCuota").addEventListener("submit", async (evento) => {
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     if (await enviarFormulario(evento.target)) {
         $("cuotaRecibo").value = ""; $("cuotaObs").value = "";
-        mostrarEstado("✅ Cuota guardada. Podés seguir cargando.", "ok");
+        const volver = $("volverMatriz");
+        if (volver) {
+            const anioMatriz = ($("mesInicio").value || "").slice(0, 4);
+            volver.href = `matriz.html${anioMatriz ? `?anio=${anioMatriz}` : ""}`;
+            volver.hidden = false;
+        }
+        mostrarEstado("✅ Cuota guardada. Podés seguir cargando o volver a la matriz.", "ok");
     }
 });
 $("formMovimiento").addEventListener("submit", async (evento) => {
@@ -353,10 +392,19 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
         aviso.textContent = "Falta conectar con la planilla (una sola vez): seguí los pasos de “¿Cómo se conecta…?” abajo. Mientras tanto no se guarda nada.";
     } else { aviso.hidden = true; }
     const ahora = new Date();
+    const paramsUrl = new URLSearchParams(location.search);
+    if (paramsUrl.get("socio")) {
+        seleccionPendiente = {
+            socio: paramsUrl.get("socio"),
+            mes: paramsUrl.get("mes") || "",
+            cantidad: paramsUrl.get("cantidad") || "",
+            concepto: paramsUrl.get("concepto") || "",
+        };
+    }
     $("cuotaFecha").value = hoyISO(); $("movFecha").value = hoyISO();
     $("mesInicio").value = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
     $("cantidadMeses").value = "1";
     $("cuotaMonto").value = "2000";
     aplicarConceptoCuota();
-    cargarSocios();
+    cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
 })();

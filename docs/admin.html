@@ -11,6 +11,7 @@
 <body>
 <header class="admin-topbar">
     <a href="index.html" class="admin-volver" aria-label="Volver al portal">← Portal</a>
+    <a href="matriz.html" class="admin-volver" style="margin-left:1rem" aria-label="Ir a la matriz anual">📋 Matriz</a>
     <h1>Administración</h1>
     <p>Cargar cuotas e ingresos/egresos desde el celular</p>
 </header>
@@ -90,6 +91,7 @@
         </div>
         <div class="campo clave-campo"></div>
         <button type="submit" class="btn-guardar">💵 Guardar cuota en la planilla</button>
+        <a id="volverMatriz" class="enlace-reportes" href="matriz.html" style="margin-top:.6rem" hidden>← Volver a la matriz</a>
     </form>
 
     <!-- ============ INGRESO / EGRESO ============ -->
@@ -160,6 +162,6 @@
     </details>
 </main>
 
-<script src="js/admin.js?v=6"></script>
+<script src="js/admin.js?v=7"></script>
 </body>
 </html>

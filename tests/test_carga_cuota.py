@@ -19,6 +19,16 @@ class TestCargaCuotaPorMeses(unittest.TestCase):
         self.assertNotIn('id="cuotaPeriodo"', html)  # chau, campo periodo confuso
         self.assertNotIn('id="cuotaMes"', html)
 
+    def test_matriz_lleva_al_formulario_precargado(self):
+        js_matriz = leer("docs/js/matriz.js")
+        self.assertIn("admin.html?socio=", js_matriz)
+        self.assertIn("celda-cargar", js_matriz)
+        js_admin = leer("docs/js/admin.js")
+        self.assertIn("seleccionPendiente", js_admin)
+        self.assertIn("aplicarSeleccionPendiente", js_admin)
+        html_admin = leer("docs/admin.html")
+        self.assertIn('id="volverMatriz"', html_admin)
+
     def test_conector_reparte_y_controla_repetidos(self):
         gs = leer("apps_script/Codigo.gs")
         self.assertIn("cantidad_meses", gs)

@@ -42,13 +42,17 @@ function renderizarMatriz(resultado) {
         const cobradores = (s.cobradores || []).join(", ") || "Sin cobrador";
         const meses = (s.meses || []).map((pagado, i) => {
             const monto = (s.montosPorMes || [])[i] || 0;
-            return pagado
-                ? `<td class="num"><span class="check-pagado">✓${monto ? `<small class="mes-monto">$${Number(monto).toLocaleString("es-AR")}</small>` : ""}</span></td>`
-                : `<td class="num"><span class="guion-pendiente">–</span></td>`;
+            if (pagado) {
+                return `<td class="num"><span class="check-pagado">✓${monto ? `<small class="mes-monto">$${Number(monto).toLocaleString("es-AR")}</small>` : ""}</span></td>`;
+            }
+            const mesParam = `${resultado.anio}-${String(i + 1).padStart(2, "0")}`;
+            const hrefCargar = `admin.html?socio=${encodeURIComponent(s.nro_socio)}&mes=${mesParam}&cantidad=1&concepto=cuota_mensual&origen=matriz`;
+            return `<td class="num"><a class="guion-pendiente celda-cargar" href="${hrefCargar}" title="Cargar cuota de ${esc(s.nombre)} — ${esc(mesParam)}" aria-label="Cargar cuota pendiente de ${esc(s.nombre)}">–</a></td>`;
         }).join("");
+        const hrefSocio = `admin.html?socio=${encodeURIComponent(s.nro_socio)}&origen=matriz`;
         return `<tr>
             <td><strong>#${esc(s.nro_socio)}</strong></td>
-            <td><strong>${esc(s.nombre)}</strong></td>
+            <td><strong><a class="nombre-link" href="${hrefSocio}" title="Cargar cuota para este socio">${esc(s.nombre)}</a></strong></td>
             <td>${esc(cobradores)}</td>
             <td class="num">${s.inscripcion ? '<span class="check-inscripcion">★</span>' : '<span class="guion-pendiente">–</span>'}</td>
             ${meses}
@@ -190,6 +194,8 @@ $("anioSiguiente").addEventListener("click", () => {
 });
 
 (function iniciar() {
-    $("anio").value = String(new Date().getFullYear());
+    const anioParam = new URLSearchParams(location.search).get("anio");
+    $("anio").value = anioParam && /^\d{4}$/.test(anioParam)
+        ? anioParam : String(new Date().getFullYear());
     $("clave").value = localStorage.getItem(CONFIG.claveRecordarKey) || "";
 })();

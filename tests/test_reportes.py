@@ -17,6 +17,14 @@ class TestReportes(unittest.TestCase):
         self.assertIn('id="hasta"', html)
         self.assertIn("js/reportes.js", html)
         self.assertIn('href="admin.html"', html)
+        # Sin tabla de cuotas por socio: ese detalle vive en la matriz anual
+        self.assertNotIn("tablaCuotasSocio", html)
+        self.assertNotIn("Cuotas cobradas por socio", html)
+
+    def test_diario_solo_movimientos_y_cierre_en_cuotas(self):
+        js = leer("docs/js/reportes.js")
+        self.assertIn('m.categoria !== "Cuotas"', js)
+        self.assertIn("TOTAL RECAUDADO EN CUOTAS", js)
 
     def test_admin_enlaza_a_reportes(self):
         self.assertIn('href="reportes.html"', leer("docs/admin.html"))

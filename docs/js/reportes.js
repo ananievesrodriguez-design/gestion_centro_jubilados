@@ -75,27 +75,32 @@ function renderizar(r) {
     $("tablaIngresosCat").innerHTML = filasCat(r.ingresosPorCategoria);
     $("tablaEgresosCat").innerHTML = filasCat(r.egresosPorCategoria);
 
-    $("tablaCuotasSocio").innerHTML = (r.cuotasPorSocio || []).map((s) => `<tr>
-        <td>#${esc(s.nro_socio)}</td>
-        <td><strong>${esc(s.nombre)}</strong></td>
-        <td class="num">${esc(s.cantidad)}</td>
-        <td>${esc(s.periodos || "-")}</td>
-        <td>${esc(s.ultimaFecha || "-")}</td>
-        <td class="num">${dinero(s.total)}</td></tr>`).join("")
-        || `<tr><td colspan="6">No se registraron cobros de cuotas en el período</td></tr>`;
-    $("pieCuotasSocio").innerHTML = (r.cuotasPorSocio || []).length ? `<tr>
-        <td colspan="2" style="text-align:right">TOTAL RECAUDADO EN CUOTAS:</td>
-        <td class="num">${esc(r.cuotasCantidad)}</td><td colspan="2"></td>
-        <td class="num">${dinero(r.cuotasMonto)}</td></tr>` : "";
-
-    $("tablaDiario").innerHTML = (r.diario || []).map((m) => `<tr>
+    // Libro diario: solo movimientos de ingreso/egreso (sin el detalle de cuotas
+    // por socio, que se ve en la matriz). Las cuotas cierran en una sola linea
+    // con el total del periodo. El saldo se recalcula sin las cuotas intermedias:
+    // parte del saldo inicial total y la linea final llega al saldo al cierre.
+    const movimientos = (r.diario || []).filter((m) => m.categoria !== "Cuotas");
+    let saldo = Number(r.saldoInicial || 0);
+    const filasDiario = movimientos.map((m) => {
+        saldo = Math.round((saldo + (m.tipo === "Ingreso" ? Number(m.monto) : -Number(m.monto))) * 100) / 100;
+        return `<tr>
         <td>${esc(m.fecha)}</td>
         <td><span class="badge-tipo ${m.tipo === "Ingreso" ? "ingreso" : "egreso"}">${esc(m.tipo)}</span></td>
         <td><strong>${esc(m.concepto)}</strong><br><small>${esc(m.categoria)}</small></td>
         <td>${esc(m.comprobante || "-")}</td>
         <td class="num">${m.ingreso ? dinero(m.ingreso) : "-"}</td>
         <td class="num">${m.egreso ? dinero(m.egreso) : "-"}</td>
-        <td class="num"><strong>${dinero(m.saldo)}</strong></td></tr>`).join("")
+        <td class="num"><strong>${dinero(saldo)}</strong></td></tr>`;
+    }).join("");
+    const filaTotalCuotas = Number(r.cuotasCantidad) > 0 ? `<tr class="fila-total-cuotas">
+        <td>—</td>
+        <td><span class="badge-tipo ingreso">Ingreso</span></td>
+        <td><strong>TOTAL RECAUDADO EN CUOTAS (${esc(r.cuotasCantidad)} cuotas)</strong></td>
+        <td>-</td>
+        <td class="num"><strong>${dinero(r.cuotasMonto)}</strong></td>
+        <td class="num">-</td>
+        <td class="num"><strong>${dinero(r.saldoCierre)}</strong></td></tr>` : "";
+    $("tablaDiario").innerHTML = (filasDiario + filaTotalCuotas)
         || `<tr><td colspan="7">No se registran movimientos en el período</td></tr>`;
 
     $("resultados").hidden = false;

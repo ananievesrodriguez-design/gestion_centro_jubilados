@@ -25,6 +25,15 @@ class TestReportes(unittest.TestCase):
         js = leer("docs/js/reportes.js")
         self.assertIn('m.categoria !== "Cuotas"', js)
         self.assertIn("TOTAL RECAUDADO EN CUOTAS", js)
+        # El total de cuotas va primero en el diario (antes de los movimientos)
+        self.assertIn("filaTotalCuotas + filasDiario", js)
+
+    def test_diario_imprime_en_pagina_nueva_con_encabezado(self):
+        html = leer("docs/reportes.html")
+        self.assertIn('id="seccionDiario"', html)
+        css = leer("docs/css/reportes.css")
+        self.assertIn("#seccionDiario { break-before: page; }", css)
+        self.assertIn("table-header-group", css)
 
     def test_admin_enlaza_a_reportes(self):
         self.assertIn('href="reportes.html"', leer("docs/admin.html"))

@@ -58,6 +58,20 @@ class TestAdminCelular(unittest.TestCase):
         self.assertIn("_editarMovimiento", gs)
         self.assertIn('"Anulado"', gs)
 
+    def test_panel_menu_y_clave_unica(self):
+        html = leer("docs/admin.html")
+        for solapa in ("tabCuota", "tabMovimiento", "tabEditar", "tabSocios", "tabNovedades", "tabConfig"):
+            self.assertIn(f'id="{solapa}"', html)
+        self.assertIn('id="claveGlobal"', html)
+        self.assertNotIn("clave-campo", html)
+        js = leer("docs/js/admin.js")
+        self.assertIn("function claveGlobal(", js)
+        self.assertIn("mostrarSeccion", js)
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("_guardarSocio", gs)
+        self.assertIn("_guardarNovedad", gs)
+        self.assertIn("_guardarConfig", gs)
+
     def test_interviene_es_desplegable_de_cobradores(self):
         html = leer("docs/admin.html")
         self.assertIn('<select id="movInterviene" name="interviene">', html)

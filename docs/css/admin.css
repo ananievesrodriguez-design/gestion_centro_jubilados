@@ -10,6 +10,24 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .admin-topbar h1 { margin: .45rem 0 .15rem; font-size: 1.45rem; }
 .admin-topbar p { margin: 0; color: rgba(255,255,255,.82); font-size: .95rem; }
 .admin-volver { color: #fff; font-weight: 700; text-decoration: none; }
+.topbar-fila { display: flex; align-items: center; gap: .8rem; }
+.admin-logo { width: 48px; height: 48px; object-fit: contain; border-radius: 12px; background: #fff; padding: 4px; }
+#brandAdmin { color: #fff; }
+.menu-panel { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
+.menu-btn { min-height: 46px; padding: .5rem .85rem; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.55);
+  background: rgba(255,255,255,.12); color: #fff; font-size: .98rem; font-weight: 800; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; }
+.menu-btn.activa { background: #fff; color: #145b83; border-color: #fff; }
+.tarjeta-clave { background: #fff; border: 1px solid #e4ebef; border-radius: 16px; padding: 1rem; margin-bottom: 1rem; }
+.tarjeta-clave label { font-weight: 800; display: block; margin-bottom: .5rem; }
+.fila-clave { display: flex; align-items: center; gap: .8rem; }
+.fila-clave input[type="password"] { flex: 1; min-height: 56px; font-size: 1.1rem; padding: .6rem .8rem;
+  border: 2px solid #ccd8e0; border-radius: 12px; }
+.fila-clave input:focus { outline: 3px solid #e3a72f; outline-offset: 1px; border-color: #145b83; }
+.btn-secundario-panel { width: 100%; min-height: 54px; margin-top: .6rem; border-radius: 14px;
+  border: 2px solid #145b83; background: #fff; color: #145b83; font-size: 1.02rem; font-weight: 800; cursor: pointer; }
+.campo textarea { width: 100%; font-size: 1.05rem; padding: .7rem .8rem; border: 2px solid #ccd8e0;
+  border-radius: 12px; background: #fff; color: #17324d; font-family: inherit; }
 .admin-main { max-width: 640px; margin: 0 auto; padding: 1rem; }
 .enlace-reportes { display: flex; align-items: center; justify-content: center; min-height: 54px;
   margin: 0 0 .6rem; border-radius: 14px; background: #fff; border: 2px solid #145b83;

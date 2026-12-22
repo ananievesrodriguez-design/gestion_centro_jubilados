@@ -15,59 +15,71 @@ const hoyISO = () => {
     return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
 };
 
-/* ---------- Campo de clave (uno por formulario, mismo valor compartido) ---------- */
-function crearCampoClave(contenedor) {
-    contenedor.innerHTML = `
-        <label>Clave de sede</label>
-        <input type="password" class="clave-input" autocomplete="current-password"
-               placeholder="La misma clave configurada en Apps Script">
-        <label class="check-clave">
-            <input type="checkbox" class="clave-recordar"> Recordar en este celular
-        </label>`;
-    const clave = localStorage.getItem(CONFIG.claveRecordarKey) || "";
-    if (clave) {
-        contenedor.querySelector(".clave-input").value = clave;
-        contenedor.querySelector(".clave-recordar").checked = true;
-    }
+/* Clave global del panel (#claveGlobal): una sola para todo el panel. */
+function claveGlobal() {
+    return $("claveGlobal")?.value.trim() || "";
 }
-document.querySelectorAll(".clave-campo").forEach(crearCampoClave);
-function claveCompleta(form) {
-    const valor = form.querySelector(".clave-input").value.trim();
-    if (form.querySelector(".clave-recordar").checked && valor) {
-        localStorage.setItem(CONFIG.claveRecordarKey, valor);
+function recordarClaveSegunCheck() {
+    const clave = claveGlobal();
+    if (clave && $("claveRecordarGlobal")?.checked) {
+        localStorage.setItem(CONFIG.claveRecordarKey, clave);
     } else {
         localStorage.removeItem(CONFIG.claveRecordarKey);
     }
-    return valor;
+}
+function sincronizarClaveGlobal() {
+    const guardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";
+    if (guardada && $("claveGlobal")) {
+        $("claveGlobal").value = guardada;
+        $("claveRecordarGlobal").checked = true;
+    }
+}
+async function alCambiarClaveGlobal() {
+    const clave = claveGlobal();
+    recordarClaveSegunCheck();
+    if (!clave) return;
+    try { await cargarSociosProtegidos(clave); refrescarBusqueda(); } catch (e) { /* sigue la lista publica */ }
+    cargarCobradoresProtegidos(clave).catch(() => {});
+    cargarNovedadesPanel(clave).catch(() => {});
+    cargarConfigPanel(clave).catch(() => {});
 }
 
-/* ---------- Pestañas Cuota / Movimiento ---------- */
-function mostrarFormulario(esCuota) {
-    $("formCuota").hidden = !esCuota;
-    $("formMovimiento").hidden = esCuota;
-    $("formEditar").hidden = true;
-    $("tabCuota").classList.toggle("activa", esCuota);
-    $("tabMovimiento").classList.toggle("activa", !esCuota);
-    if ($("tabEditar")) $("tabEditar").classList.toggle("activa", false);
-    $("tabCuota").setAttribute("aria-selected", String(esCuota));
-    $("tabMovimiento").setAttribute("aria-selected", String(!esCuota));
-    if ($("tabEditar")) $("tabEditar").setAttribute("aria-selected", "false");
+/* ---------- Menú del panel (estilo portal) ---------- */
+const SECCIONES_PANEL = ["Cuota", "Movimiento", "Editar", "Socios", "Novedades", "Config"];
+const FORMULARIOS_PANEL = {
+    Cuota: "formCuota", Movimiento: "formMovimiento", Editar: "formEditar",
+    Socios: "formSocios", Novedades: "formNovedades", Config: "formConfig",
+};
+const BOTONES_PANEL = {
+    Cuota: "tabCuota", Movimiento: "tabMovimiento", Editar: "tabEditar",
+    Socios: "tabSocios", Novedades: "tabNovedades", Config: "tabConfig",
+};
+function mostrarSeccion(nombre) {
+    SECCIONES_PANEL.forEach((seccion) => {
+        const form = $(FORMULARIOS_PANEL[seccion]);
+        if (form) form.hidden = seccion !== nombre;
+        const boton = $(BOTONES_PANEL[seccion]);
+        if (boton) {
+            boton.classList.toggle("activa", seccion === nombre);
+            boton.setAttribute("aria-selected", String(seccion === nombre));
+        }
+    });
+    // La corrección de movimientos vive dentro de la sección Caja
+    const corregirMov = $("formEditarMovimiento");
+    if (corregirMov) corregirMov.hidden = nombre !== "Movimiento";
+    if (nombre === "Editar") $("buscarCobro").focus();
+    if (nombre === "Socios") $("buscarSocioPanel")?.focus();
+    if (nombre === "Novedades") cargarNovedadesPanel(claveGlobal()).catch(() => {});
+    if (nombre === "Config") cargarConfigPanel(claveGlobal()).catch(() => {});
 }
-function mostrarEditar() {
-    $("formCuota").hidden = true;
-    $("formMovimiento").hidden = true;
-    $("formEditar").hidden = false;
-    $("tabCuota").classList.toggle("activa", false);
-    $("tabMovimiento").classList.toggle("activa", false);
-    $("tabEditar").classList.toggle("activa", true);
-    $("tabCuota").setAttribute("aria-selected", "false");
-    $("tabMovimiento").setAttribute("aria-selected", "false");
-    $("tabEditar").setAttribute("aria-selected", "true");
-    $("buscarCobro").focus();
-}
-$("tabCuota").addEventListener("click", () => mostrarFormulario(true));
-$("tabMovimiento").addEventListener("click", () => mostrarFormulario(false));
-$("tabEditar").addEventListener("click", mostrarEditar);
+function mostrarFormulario(esCuota) { mostrarSeccion(esCuota ? "Cuota" : "Movimiento"); }
+function mostrarEditar() { mostrarSeccion("Editar"); }
+$("tabCuota").addEventListener("click", () => mostrarSeccion("Cuota"));
+$("tabMovimiento").addEventListener("click", () => mostrarSeccion("Movimiento"));
+$("tabEditar").addEventListener("click", () => mostrarSeccion("Editar"));
+$("tabSocios").addEventListener("click", () => mostrarSeccion("Socios"));
+$("tabNovedades").addEventListener("click", () => mostrarSeccion("Novedades"));
+$("tabConfig").addEventListener("click", () => mostrarSeccion("Config"));
 $("tabIngreso").addEventListener("click", () => {
     $("movTipo").value = "Ingreso";
     $("tabIngreso").classList.add("activa"); $("tabEgreso").classList.remove("activa");
@@ -372,7 +384,7 @@ $("socioBusqueda").addEventListener("input", () => {
     actualizarDesdeBusqueda();
     mostrarSugerencias();
     // Con clave ya escrita, traer la lista completa (apellidos) una sola vez.
-    const clave = document.querySelector("#formCuota .clave-input")?.value.trim() || "";
+    const clave = claveGlobal();
     const texto = $("socioBusqueda").value;
     if (clave && texto.trim().length >= 2 && claveSociosProtegidos !== clave) {
         cargarSociosProtegidos(clave)
@@ -384,14 +396,8 @@ $("socioBusqueda").addEventListener("focus", mostrarSugerencias);
 $("socioBusqueda").addEventListener("blur", () => setTimeout(() => {
     $("socioSugerencias").hidden = true;
 }, 180));
-document.querySelectorAll(".clave-input").forEach((campo) => {
-    campo.addEventListener("change", () => {
-        const clave = campo.value.trim();
-        if (!clave) return;
-        cargarSociosProtegidos(clave).then(() => refrescarBusqueda()).catch(() => {});
-        cargarCobradoresProtegidos(clave).catch(() => {});
-    });
-});
+$("claveGlobal").addEventListener("change", alCambiarClaveGlobal);
+$("claveGlobal").addEventListener("blur", alCambiarClaveGlobal);
 $("cuotaTipoConcepto").addEventListener("change", aplicarConceptoCuota);
 $("cantidadMeses").addEventListener("input", actualizarVistaPrevia);
 $("mesInicio").addEventListener("input", actualizarVistaPrevia);
@@ -430,8 +436,9 @@ function enviarPorJsonp(form, clave) {
     return pedirJsonpParams(params);
 }
 async function enviarFormulario(form) {
-    const clave = claveCompleta(form);
-    if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return false; }
+    recordarClaveSegunCheck();
+    const clave = claveGlobal();
+    if (!clave) { mostrarEstado("Escribí la clave de sede (arriba de todo, una sola vez).", "error"); return false; }
     if (!CONFIG.endpoint) {
         mostrarEstado("Todavía no está conectado con la planilla: falta pegar la URL de Apps Script (ver ayuda abajo). No se guardó nada.", "error");
         return false;
@@ -458,7 +465,7 @@ $("formCuota").addEventListener("submit", async (evento) => {
     let socio = resolverSocio($("socioBusqueda").value);
     if (!socio) {
         // ultimo intento: traer la lista protegida con la clave escrita y re-resolver
-        const clave = evento.target.querySelector(".clave-input")?.value.trim() || "";
+        const clave = claveGlobal();
         if (clave) {
             try { await cargarSociosProtegidos(clave); } catch (e) { /* sigue con lo que haya */ }
             socio = resolverSocio($("socioBusqueda").value);
@@ -503,7 +510,7 @@ let timerBusquedaEditar = null;
 async function buscarCobros() {
     const caja = $("resultadosBuscar");
     const q = $("buscarCobro").value.trim();
-    const clave = document.querySelector("#formEditar .clave-input")?.value.trim() || "";
+    const clave = claveGlobal();
     if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
     if (!clave) {
         caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede para buscar.</button>`;
@@ -562,7 +569,7 @@ $("btnAnular").addEventListener("click", async () => {
     if (!id) return;
     const info = $("editorInfo").textContent;
     if (!window.confirm(`¿Anular este cobro?\n\n${info}\n\nEl cobro queda como ANULADO y deja de sumar en el balance y la matriz. No se borra el historial.`)) return;
-    const clave = claveCompleta($("formEditar"));
+    const clave = claveGlobal();
     if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
     const boton = $("btnAnular");
     boton.disabled = true;
@@ -618,7 +625,7 @@ let timerBusquedaMov = null;
 async function buscarMovimientosEditables() {
     const caja = $("resultadosMovimientos");
     const q = $("buscarMovimiento").value.trim();
-    const clave = document.querySelector("#formEditarMovimiento .clave-input")?.value.trim() || "";
+    const clave = claveGlobal();
     if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
     if (!clave) {
         caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede para buscar.</button>`;
@@ -677,7 +684,7 @@ $("btnAnularMov").addEventListener("click", async () => {
     if (!id) return;
     const info = $("editorMovInfo").textContent;
     if (!window.confirm(`¿Anular este movimiento?\n\n${info}\n\nQueda como “Anulado” en el historial y deja de sumar en balances y reportes. No se borra.`)) return;
-    const clave = claveCompleta($("formEditarMovimiento"));
+    const clave = claveGlobal();
     if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
     const boton = $("btnAnularMov");
     boton.disabled = true;
@@ -696,6 +703,285 @@ $("btnAnularMov").addEventListener("click", async () => {
     } finally { boton.disabled = false; }
 });
 
+/* ---------- Socios: alta, edición y baja ---------- */
+let timerBusquedaSocioPanel = null;
+async function buscarSociosPanel() {
+    const caja = $("resultadosSociosPanel");
+    const q = $("buscarSocioPanel").value.trim();
+    const clave = claveGlobal();
+    if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
+    if (!clave) {
+        caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede (arriba) para buscar.</button>`;
+        caja.hidden = false;
+        return;
+    }
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({socios_buscar: "1", clave, q}));
+        if (!resultado || !resultado.ok) {
+            mostrarEstado(`❌ No se pudo buscar: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+            caja.hidden = true;
+            return;
+        }
+        const lista = resultado.resultados || [];
+        caja.innerHTML = "";
+        if (!lista.length) {
+            caja.innerHTML = `<button type="button" disabled>Sin socios para “${q}”.</button>`;
+        } else {
+            lista.forEach((socio) => {
+                const boton = document.createElement("button");
+                boton.type = "button";
+                boton.dataset.socio = JSON.stringify(socio);
+                boton.innerHTML = `Socio N° ${socio.nro_socio} — ${socio.nombre}` +
+                    `<span class="sub">DNI ${socio.dni} · ${socio.estado}</span>`;
+                caja.appendChild(boton);
+            });
+        }
+        caja.hidden = false;
+    } catch (error) {
+        mostrarEstado("No se pudo buscar (¿sin conexión?). Probá de nuevo.", "error");
+    }
+}
+$("buscarSocioPanel").addEventListener("input", () => {
+    clearTimeout(timerBusquedaSocioPanel);
+    timerBusquedaSocioPanel = setTimeout(buscarSociosPanel, 350);
+});
+$("resultadosSociosPanel").addEventListener("pointerdown", (evento) => {
+    const boton = evento.target.closest("button[data-socio]");
+    if (!boton) return;
+    evento.preventDefault();
+    try { abrirEditorSocio(JSON.parse(boton.dataset.socio)); } catch (e) { /* noop */ }
+});
+function abrirEditorSocio(socio) {
+    $("socioAccion").value = "editar";
+    $("socioIdForm").value = String(socio.id);
+    $("socioApellido").value = socio.apellido || "";
+    $("socioNombre").value = socio.primer_nombre || "";
+    $("socioDni").value = socio.dni || "";
+    $("socioEstado").value = socio.estado || "Activo";
+    $("socioFnacimiento").value = socio.fecha_nacimiento || "";
+    $("socioFingreso").value = socio.fecha_ingreso || "";
+    $("socioTelefono").value = socio.telefono || "";
+    $("socioEmail").value = socio.email || "";
+    $("socioDireccion").value = socio.direccion || "";
+    $("socioObs").value = socio.observaciones || "";
+    $("editorSocioInfo").textContent =
+        `Editando: Socio N° ${socio.nro_socio} — ${socio.nombre} (DNI ${socio.dni}).`;
+    $("btnGuardarSocio").textContent = "👥 Guardar cambios del socio";
+    $("btnBajarSocio").hidden = false;
+    $("editorSocio").hidden = false;
+    $("resultadosSociosPanel").hidden = true;
+}
+function nuevoSocioEnPanel() {
+    $("socioAccion").value = "alta";
+    $("socioIdForm").value = "";
+    ["socioApellido", "socioNombre", "socioDni", "socioTelefono", "socioEmail", "socioDireccion", "socioObs"]
+        .forEach((id) => { $(id).value = ""; });
+    $("socioEstado").value = "Activo";
+    $("socioFnacimiento").value = "";
+    $("socioFingreso").value = hoyISO();
+    $("editorSocioInfo").textContent = "Alta de socio nuevo. El número de socio se asigna solo.";
+    $("btnGuardarSocio").textContent = "👥 Dar de alta socio";
+    $("btnBajarSocio").hidden = true;
+    $("editorSocio").hidden = false;
+    $("socioApellido").focus();
+}
+$("btnNuevoSocio").addEventListener("click", nuevoSocioEnPanel);
+$("heroSociosAlta")?.addEventListener("click", nuevoSocioEnPanel);
+$("formSocios").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
+    if (await enviarFormulario(evento.target)) {
+        const accion = $("socioAccion").value;
+        mostrarEstado(accion === "editar"
+            ? "✅ Socio actualizado. Ya se puede cobrar su cuota."
+            : "✅ Socio dado de alta. Ya se puede cobrar su cuota.", "ok");
+        if (accion === "alta") {
+            ["socioApellido", "socioNombre", "socioDni", "socioTelefono", "socioEmail", "socioDireccion", "socioObs"]
+                .forEach((id) => { $(id).value = ""; });
+        }
+        cargarSocios().catch(() => {});
+    }
+});
+$("btnBajarSocio").addEventListener("click", async () => {
+    const id = $("socioIdForm").value;
+    if (!id) return;
+    const info = $("editorSocioInfo").textContent;
+    if (!window.confirm(`¿Dar de baja a este socio?\n\n${info}\n\nSi tiene cobros cargados, queda como Baja y conserva su historial. Si no tiene movimientos, se elimina la fila.`)) return;
+    const clave = claveGlobal();
+    if (!clave) { mostrarEstado("Escribí la clave de sede (arriba).", "error"); return; }
+    const boton = $("btnBajarSocio");
+    boton.disabled = true;
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            tipo_form: "socio_guardar", accion: "bajar", id, clave,
+        }));
+        if (resultado && resultado.ok) {
+            mostrarEstado(resultado.modo === "baja"
+                ? "✅ Socio dado de baja (conserva su historial de cobros)."
+                : "✅ Socio eliminado (no tenía movimientos).", "ok");
+            $("editorSocio").hidden = true;
+            cargarSocios().catch(() => {});
+        } else {
+            mostrarEstado(`❌ No se pudo dar de baja: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+        }
+    } catch (error) {
+        mostrarEstado("No se pudo enviar (¿sin conexión?). Probá de nuevo.", "error");
+    } finally { boton.disabled = false; }
+});
+
+/* ---------- Novedades para el portal ---------- */
+let promesaNovedadesPanel = null;
+let claveNovedadesPanel = "";
+let novedadesCache = [];
+async function cargarNovedadesPanel(clave) {
+    if (!clave || !CONFIG.endpoint) return false;
+    if (claveNovedadesPanel === clave && promesaNovedadesPanel) return promesaNovedadesPanel;
+    promesaNovedadesPanel = (async () => {
+        const resultado = await pedirJsonpParams(new URLSearchParams({novedades_buscar: "1", clave}));
+        if (!resultado || !resultado.ok) throw new Error((resultado && resultado.error) || "sin respuesta");
+        novedadesCache = resultado.resultados || [];
+        claveNovedadesPanel = clave;
+        mostrarNovedadesPanel($("buscarNovedad")?.value || "");
+        return true;
+    })();
+    try { return await promesaNovedadesPanel; }
+    catch (error) { promesaNovedadesPanel = null; throw error; }
+}
+function mostrarNovedadesPanel(filtro) {
+    const caja = $("resultadosNovedades");
+    if (!caja) return;
+    const consulta = normalizarTexto(filtro);
+    const lista = novedadesCache.filter((n) => !consulta ||
+        normalizarTexto(n.titulo).includes(consulta));
+    caja.innerHTML = "";
+    if (!novedadesCache.length) {
+        caja.innerHTML = `<button type="button" disabled>Sin novedades cargadas todavía. Tocá “Nueva novedad”.</button>`;
+    } else if (!lista.length) {
+        caja.innerHTML = `<button type="button" disabled>Sin coincidencias.</button>`;
+    } else {
+        lista.slice(0, 15).forEach((novedad) => {
+            const boton = document.createElement("button");
+            boton.type = "button";
+            boton.dataset.novedad = JSON.stringify(novedad);
+            boton.innerHTML = `${novedad.activa ? "🟢" : "⚪"} ${novedad.titulo}` +
+                `<span class="sub">${fechaCorta(novedad.fecha_publicacion)} · orden ${novedad.orden}</span>`;
+            caja.appendChild(boton);
+        });
+    }
+    caja.hidden = false;
+}
+$("buscarNovedad").addEventListener("input", (evento) => mostrarNovedadesPanel(evento.target.value));
+$("resultadosNovedades").addEventListener("pointerdown", (evento) => {
+    const boton = evento.target.closest("button[data-novedad]");
+    if (!boton) return;
+    evento.preventDefault();
+    try { abrirEditorNovedad(JSON.parse(boton.dataset.novedad)); } catch (e) { /* noop */ }
+});
+function abrirEditorNovedad(novedad) {
+    $("novedadAccion").value = "editar";
+    $("novedadIdForm").value = String(novedad.id);
+    $("novedadTitulo").value = novedad.titulo || "";
+    $("novedadContenido").value = novedad.contenido || "";
+    $("novedadImagen").value = novedad.imagen || "";
+    $("novedadOrden").value = String(novedad.orden ?? 0);
+    $("novedadActiva").checked = !!novedad.activa;
+    $("editorNovedadInfo").textContent = `Editando: ${novedad.titulo} (${novedad.activa ? "visible" : "oculta"}).`;
+    $("btnGuardarNovedad").textContent = "📰 Guardar cambios";
+    $("btnEliminarNovedad").hidden = false;
+    $("editorNovedad").hidden = false;
+    $("resultadosNovedades").hidden = true;
+}
+function nuevaNovedadEnPanel() {
+    $("novedadAccion").value = "alta";
+    $("novedadIdForm").value = "";
+    $("novedadTitulo").value = "";
+    $("novedadContenido").value = "";
+    $("novedadImagen").value = "";
+    $("novedadOrden").value = "0";
+    $("novedadActiva").checked = true;
+    $("editorNovedadInfo").textContent = "Novedad nueva: al publicarla aparece en el portal de socios (arriba de todo si el orden es mayor).";
+    $("btnGuardarNovedad").textContent = "📰 Publicar novedad";
+    $("btnEliminarNovedad").hidden = true;
+    $("editorNovedad").hidden = false;
+    $("novedadTitulo").focus();
+}
+$("btnNuevaNovedad").addEventListener("click", nuevaNovedadEnPanel);
+$("formNovedades").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
+    if (await enviarFormulario(evento.target)) {
+        const accion = $("novedadAccion").value;
+        mostrarEstado(accion === "editar"
+            ? "✅ Novedad actualizada (recargá el portal para verla)."
+            : "✅ Novedad publicada en el portal.", "ok");
+        claveNovedadesPanel = "";
+        promesaNovedadesPanel = null;
+        cargarNovedadesPanel(claveGlobal()).catch(() => {});
+    }
+});
+$("btnEliminarNovedad").addEventListener("click", async () => {
+    const id = $("novedadIdForm").value;
+    if (!id) return;
+    if (!window.confirm("¿Eliminar esta novedad del portal? Esta acción no se puede deshacer.")) return;
+    const clave = claveGlobal();
+    if (!clave) { mostrarEstado("Escribí la clave de sede (arriba).", "error"); return; }
+    const boton = $("btnEliminarNovedad");
+    boton.disabled = true;
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            tipo_form: "novedad_guardar", accion: "eliminar", id, clave,
+        }));
+        if (resultado && resultado.ok) {
+            mostrarEstado("✅ Novedad eliminada.", "ok");
+            $("editorNovedad").hidden = true;
+            claveNovedadesPanel = "";
+            promesaNovedadesPanel = null;
+            cargarNovedadesPanel(claveGlobal()).catch(() => {});
+        } else {
+            mostrarEstado(`❌ No se pudo eliminar: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+        }
+    } catch (error) {
+        mostrarEstado("No se pudo enviar (¿sin conexión?). Probá de nuevo.", "error");
+    } finally { boton.disabled = false; }
+});
+
+/* ---------- Configuración anual (valores de cuota) ---------- */
+let promesaConfigPanel = null;
+let claveConfigPanel = "";
+async function cargarConfigPanel(clave) {
+    if (!clave || !CONFIG.endpoint) return false;
+    if (claveConfigPanel === clave && promesaConfigPanel) return promesaConfigPanel;
+    promesaConfigPanel = (async () => {
+        const resultado = await pedirJsonpParams(new URLSearchParams({config_leer: "1", clave}));
+        if (!resultado || !resultado.ok) throw new Error((resultado && resultado.error) || "sin respuesta");
+        $("configMensual").value = resultado.valor_cuota_mensual ?? "";
+        $("configAnualPromo").value = resultado.valor_anual_promocional ?? "";
+        $("configAnualEstandar").value = resultado.valor_anual_estandar ?? "";
+        $("configInscripcion").value = resultado.valor_inscripcion ?? "";
+        claveConfigPanel = clave;
+        return true;
+    })();
+    try { return await promesaConfigPanel; }
+    catch (error) { promesaConfigPanel = null; throw error; }
+}
+$("btnRecargarConfig").addEventListener("click", async () => {
+    claveConfigPanel = "";
+    promesaConfigPanel = null;
+    try {
+        await cargarConfigPanel(claveGlobal());
+        mostrarEstado("Valores actuales recargados.", "ok");
+    } catch (error) {
+        mostrarEstado("No se pudieron recargar (¿clave incorrecta o sin conexión?).", "error");
+    }
+});
+$("formConfig").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
+    if (await enviarFormulario(evento.target)) {
+        mostrarEstado("✅ Configuración anual guardada.", "ok");
+    }
+});
+
 $("formMovimiento").addEventListener("submit", async (evento) => {
     evento.preventDefault();
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
@@ -707,6 +993,21 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
 });
 
 /* ---------- Inicio ---------- */
+async function cargarLogoPanel() {
+    try {
+        const respuesta = await fetch("datos.json", {cache: "no-cache"});
+        if (!respuesta.ok) return;
+        const datos = await respuesta.json();
+        const inst = datos.institucion || {};
+        if (inst.nombre) $("brandAdmin").textContent = inst.nombre;
+        if (inst.logo_url) {
+            const logo = $("logoAdmin");
+            logo.src = inst.logo_url;
+            logo.hidden = false;
+            logo.alt = `Logo de ${inst.nombre || "Centro de Jubilados"}`;
+        }
+    } catch (error) { /* el logo es solo decorativo */ }
+}
 (function iniciar() {
     const aviso = $("avisoConfig");
     if (!CONFIG.endpoint) {
@@ -727,10 +1028,12 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
     $("cantidadMeses").value = "1";
     $("cuotaMonto").value = "2000";
     aplicarConceptoCuota();
+    sincronizarClaveGlobal();
+    mostrarSeccion("Cuota");
+    cargarLogoPanel();
     cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
     const claveGuardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";
     if (claveGuardada && CONFIG.endpoint) {
-        cargarSociosProtegidos(claveGuardada).then(() => refrescarBusqueda()).catch(() => {});
-        cargarCobradoresProtegidos(claveGuardada).catch(() => {});
+        alCambiarClaveGlobal();
     }
 })();

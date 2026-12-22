@@ -58,6 +58,15 @@ function doGet(e) {
   if (p.callback && p.editar_buscar_mov) {
     return _jsonp(p.callback, _buscarMovimientosSeguro(p));
   }
+  if (p.callback && p.socios_buscar) {
+    return _jsonp(p.callback, _buscarSociosSeguro(p));
+  }
+  if (p.callback && p.novedades_buscar) {
+    return _jsonp(p.callback, _buscarNovedadesSeguro(p));
+  }
+  if (p.callback && p.config_leer) {
+    return _jsonp(p.callback, _configSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -73,6 +82,9 @@ function _ejecutarSeguro(p) {
     if (!p.clave || p.clave !== CLAVE_ADMIN) {
       return { ok: false, error: "Clave incorrecta" };
     }
+    if (p.tipo_form === "socio_guardar") return _guardarSocio(p);
+    if (p.tipo_form === "novedad_guardar") return _guardarNovedad(p);
+    if (p.tipo_form === "config_guardar") return _guardarConfig(p);
     if (p.tipo_form === "movimiento_editar") return _editarMovimiento(p);
     if (p.tipo_form === "cuota_editar") return _editarCuota(p);
     if (p.tipo_form === "cuota") return _cargarCuota(p);
@@ -527,6 +539,248 @@ function _editarMovimiento(p) {
   hoja.getRange(fila, 11).setValue(String(p.observaciones || "").trim());
 
   return { ok: true, accion: "editar", id: valores[0], tipo: tipo, monto: monto };
+}
+
+/* ---------------- Panel: socios (ABM), novedades y configuración ----------------
+   Socios: columnas id, nro_socio, apellido, nombre, dni, fecha_nacimiento,
+           telefono, email, direccion, fecha_ingreso, estado, observaciones,
+           whatsapp_autorizado, whatsapp_autorizado_en.
+   La baja es por estado (nunca se borra una fila con movimientos):
+   - si el socio tiene cobros/movimientos, pasa a estado Baja (conserva historial);
+   - si no tiene movimientos, la fila se elimina.
+   Novedades: id, titulo, contenido, imagen, fecha_publicacion, activa, orden.
+   wa_plantilla/cierre: textos fijos del portal (sin clave extra). */
+function _filaSocioPorId(id) {
+  const hoja = _hoja("socios");
+  const ultima = hoja.getLastRow();
+  if (ultima < 2) return { hoja: hoja, fila: -1 };
+  const valores = hoja.getRange(2, 1, ultima - 1, 1).getValues();
+  const buscado = String(id || "").replace(/\D/g, "");
+  for (let i = 0; i < valores.length; i++) {
+    if (String(valores[i][0]).replace(/\D/g, "") === buscado) {
+      return { hoja: hoja, fila: i + 2 };
+    }
+  }
+  return { hoja: hoja, fila: -1 };
+}
+
+function _tieneHistorialSocio(socioId) {
+  const buscado = String(socioId);
+  const cobros = _hoja("cobro_cuotas").getDataRange().getValues();
+  for (let i = 1; i < cobros.length; i++) {
+    if (String(cobros[i][3]) === buscado) return true;
+  }
+  return false;
+}
+
+function _buscarSociosSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const consulta = _normalizarTexto(p.q);
+    const digitos = String(p.q || "").replace(/\D/g, "");
+    if (!consulta && !digitos) return { ok: true, resultados: [] };
+    const resultados = [];
+    const filas = _hoja("socios").getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      const s = filas[i];
+      const nombreNorm = _normalizarTexto(s[2] + " " + s[3]);
+      const dniNorm = String(s[4] || "").replace(/\D/g, "");
+      const coincide =
+        (digitos && (String(s[0]) === digitos || String(s[1]) === digitos || dniNorm === digitos)) ||
+        (consulta && nombreNorm.indexOf(consulta) >= 0);
+      if (!coincide) continue;
+      const fn = _aFecha(s[5]);
+      const fi = _aFecha(s[9]);
+      resultados.push({
+        id: s[0], nro_socio: String(s[1] || s[0] || ""),
+        nombre: (String(s[2] || "").toUpperCase() + ", " + String(s[3] || ""))
+          .trim().replace(/,$/, ""),
+        apellido: String(s[2] || ""), primer_nombre: String(s[3] || ""),
+        dni: String(s[4] || ""), fecha_nacimiento: fn ? _iso(fn) : "",
+        telefono: String(s[6] || ""), email: String(s[7] || ""),
+        direccion: String(s[8] || ""), fecha_ingreso: fi ? _iso(fi) : "",
+        estado: String(s[10] || "Activo"), observaciones: String(s[11] || ""),
+      });
+    }
+    resultados.sort(function (a, b) {
+      return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0);
+    });
+    return { ok: true, resultados: resultados.slice(0, 25) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _guardarSocio(p) {
+  const apellido = String(p.apellido || "").trim();
+  const nombre = String(p.nombre || "").trim();
+  const dni = String(p.dni || "").replace(/\D/g, "");
+  if (!apellido || !nombre || !dni) throw new Error("Apellido, nombre y DNI son obligatorios");
+  const estado = ["Activo", "Inactivo", "Vitalicio", "Baja"].indexOf(String(p.estado || "Activo"))
+    >= 0 ? String(p.estado) : "Activo";
+
+  const hoja = _hoja("socios");
+  const filas = hoja.getDataRange().getValues();
+  let id = null;
+  if (p.accion === "editar") {
+    const encontrado = _filaSocioPorId(p.id);
+    if (encontrado.fila < 0) throw new Error("Socio no encontrado: " + p.id);
+    id = filas[encontrado.fila - 1][0];
+    for (let i = 1; i < filas.length; i++) {
+      if (String(filas[i][0]) === String(id)) continue;
+      if (String(filas[i][4] || "").replace(/\D/g, "") === dni) {
+        throw new Error("Ese DNI ya pertenece a otro socio");
+      }
+    }
+    const f = encontrado.fila;
+    hoja.getRange(f, 3).setValue(apellido);
+    hoja.getRange(f, 4).setValue(nombre);
+    hoja.getRange(f, 5).setValue(dni);
+    hoja.getRange(f, 6).setValue(p.fecha_nacimiento || "");
+    hoja.getRange(f, 7).setValue(String(p.telefono || "").trim());
+    hoja.getRange(f, 8).setValue(String(p.email || "").trim());
+    hoja.getRange(f, 9).setValue(String(p.direccion || "").trim());
+    hoja.getRange(f, 10).setValue(p.fecha_ingreso || "");
+    hoja.getRange(f, 11).setValue(estado);
+    hoja.getRange(f, 12).setValue(String(p.observaciones || "").trim());
+    return { ok: true, accion: "editar", id: id, nro_socio: String(filas[f - 1][1] || id) };
+  }
+
+  if (p.accion === "bajar") {
+    const encontrado = _filaSocioPorId(p.id);
+    if (encontrado.fila < 0) throw new Error("Socio no encontrado: " + p.id);
+    const f = encontrado.fila;
+    const conHistorial = _tieneHistorialSocio(filas[f - 1][0]);
+    if (conHistorial) {
+      hoja.getRange(f, 11).setValue("Baja");
+      return { ok: true, accion: "bajar", modo: "baja", id: filas[f - 1][0] };
+    }
+    hoja.deleteRow(f);
+    return { ok: true, accion: "bajar", modo: "eliminar", id: filas[f - 1][0] };
+  }
+
+  // Alta nueva
+  for (let i = 1; i < filas.length; i++) {
+    if (String(filas[i][4] || "").replace(/\D/g, "") === dni) {
+      throw new Error("Ya existe un socio con ese DNI");
+    }
+  }
+  id = _proximoId(hoja);
+  hoja.appendRow([
+    id, id, apellido, nombre, dni, p.fecha_nacimiento || "",
+    String(p.telefono || "").trim(), String(p.email || "").trim(),
+    String(p.direccion || "").trim(), p.fecha_ingreso || "",
+    estado, String(p.observaciones || "").trim(), false, "",
+  ]);
+  return { ok: true, accion: "alta", id: id, nro_socio: String(id) };
+}
+
+function _buscarNovedadesSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const resultados = [];
+    const filas = _hoja("novedades").getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      const n = filas[i];
+      const fecha = _aFecha(n[4]);
+      resultados.push({
+        id: n[0], titulo: String(n[1] || ""), contenido: String(n[2] || ""),
+        imagen: String(n[3] || ""), fecha_publicacion: fecha ? _iso(fecha) : "",
+        activa: n[5] === true || String(n[5]).trim().toLowerCase() === "true",
+        orden: Number(n[6]) || 0,
+      });
+    }
+    resultados.sort(function (a, b) {
+      return (b.activa - a.activa) || (b.fecha_publicacion < a.fecha_publicacion ? -1 : 1);
+    });
+    return { ok: true, resultados: resultados };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _guardarNovedad(p) {
+  const titulo = String(p.titulo || "").trim();
+  if (!titulo) throw new Error("El título de la novedad es obligatorio");
+  const activa = String(p.activa || "") === "on" || String(p.activa || "") === "true";
+  const hoja = _hoja("novedades");
+
+  if (p.accion === "eliminar") {
+    const filas = hoja.getDataRange().getValues();
+    let fila = -1;
+    for (let i = 1; i < filas.length; i++) {
+      if (String(filas[i][0]) === String(p.id)) { fila = i + 1; break; }
+    }
+    if (fila < 0) throw new Error("Novedad no encontrada: " + p.id);
+    hoja.deleteRow(fila);
+    return { ok: true, accion: "eliminar", id: p.id };
+  }
+
+  if (p.accion === "editar") {
+    const filas = hoja.getDataRange().getValues();
+    let fila = -1;
+    for (let i = 1; i < filas.length; i++) {
+      if (String(filas[i][0]) === String(p.id)) { fila = i + 1; break; }
+    }
+    if (fila < 0) throw new Error("Novedad no encontrada: " + p.id);
+    hoja.getRange(fila, 2).setValue(titulo);
+    hoja.getRange(fila, 3).setValue(String(p.contenido || "").trim());
+    hoja.getRange(fila, 4).setValue(String(p.imagen || "").trim());
+    hoja.getRange(fila, 6).setValue(activa);
+    hoja.getRange(fila, 7).setValue(Number(p.orden) || 0);
+    return { ok: true, accion: "editar", id: p.id };
+  }
+
+  const id = _proximoId(hoja);
+  hoja.appendRow([
+    id, titulo, String(p.contenido || "").trim(), String(p.imagen || "").trim(),
+    p.fecha_publicacion || _iso(new Date()), activa, Number(p.orden) || 0,
+  ]);
+  return { ok: true, accion: "alta", id: id };
+}
+
+function _configSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const planilla = _planilla();
+    const filas = _hoja("configuracion_cuotas").getDataRange().getValues();
+    const valores = (filas.length > 1 && filas[1].length >= 5) ? filas[1] : [1, 2000, 1500, 2000, 2000];
+    return {
+      ok: true, planilla: planilla.getName(),
+      valor_cuota_mensual: Number(valores[1]) || 0,
+      valor_anual_promocional: Number(valores[2]) || 0,
+      valor_anual_estandar: Number(valores[3]) || 0,
+      valor_inscripcion: Number(valores[4]) || 0,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _guardarConfig(p) {
+  const hoja = _hoja("configuracion_cuotas");
+  const filas = hoja.getDataRange().getValues();
+  const valores = {
+    valor_cuota_mensual: _numero(p.valor_cuota_mensual, "valor_cuota_mensual"),
+    valor_anual_promocional: _numero(p.valor_anual_promocional, "valor_anual_promocional"),
+    valor_anual_estandar: _numero(p.valor_anual_estandar, "valor_anual_estandar"),
+    valor_inscripcion: _numero(p.valor_inscripcion, "valor_inscripcion"),
+  };
+  Object.keys(valores).forEach(function (campo) {
+    const v = valores[campo];
+    if (!(v >= 0)) throw new Error("El " + campo.replace(/_/g, " ") + " no es válido");
+  });
+  if (filas.length < 2) {
+    hoja.appendRow([1, valores.valor_cuota_mensual, valores.valor_anual_promocional,
+      valores.valor_anual_estandar, valores.valor_inscripcion, _iso(new Date())]);
+  } else {
+    hoja.getRange(2, 2).setValue(valores.valor_cuota_mensual);
+    hoja.getRange(2, 3).setValue(valores.valor_anual_promocional);
+    hoja.getRange(2, 4).setValue(valores.valor_anual_estandar);
+    hoja.getRange(2, 5).setValue(valores.valor_inscripcion);
+    hoja.getRange(2, 6).setValue(_iso(new Date()));
+  }
+  return { ok: true, accion: "guardar", valores: valores };
 }
 
 // Orden de columnas movimientos_caja:

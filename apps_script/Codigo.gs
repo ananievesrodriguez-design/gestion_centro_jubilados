@@ -55,6 +55,9 @@ function doGet(e) {
   if (p.callback && p.editar_buscar) {
     return _jsonp(p.callback, _buscarCobrosSeguro(p));
   }
+  if (p.callback && p.editar_buscar_mov) {
+    return _jsonp(p.callback, _buscarMovimientosSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -70,6 +73,7 @@ function _ejecutarSeguro(p) {
     if (!p.clave || p.clave !== CLAVE_ADMIN) {
       return { ok: false, error: "Clave incorrecta" };
     }
+    if (p.tipo_form === "movimiento_editar") return _editarMovimiento(p);
     if (p.tipo_form === "cuota_editar") return _editarCuota(p);
     if (p.tipo_form === "cuota") return _cargarCuota(p);
     if (p.tipo_form === "movimiento") return _cargarMovimiento(p);
@@ -434,6 +438,95 @@ function _editarCuota(p) {
     ok: true, accion: "editar", id: valores[0],
     periodo: periodo, mes: mes, anio: anio, monto: monto,
   };
+}
+
+/* ---------------- Editar / anular un ingreso o egreso ----------------
+   Solo movimientos sin cuota_id (las cuotas se editan en cobro_cuotas).
+   Anular = tipo "Anulado": queda en el historial, pero no suma en
+   balance, reportes ni en la pestaña Balance. */
+function _filaMovimientoPorId(id) {
+  const hoja = _hoja("movimientos_caja");
+  const ultima = hoja.getLastRow();
+  if (ultima < 2) return { hoja: hoja, fila: -1 };
+  const valores = hoja.getRange(2, 1, ultima - 1, 1).getValues();
+  const buscado = String(id || "").replace(/\D/g, "");
+  for (let i = 0; i < valores.length; i++) {
+    if (String(valores[i][0]).replace(/\D/g, "") === buscado) {
+      return { hoja: hoja, fila: i + 2 };
+    }
+  }
+  return { hoja: hoja, fila: -1 };
+}
+
+function _buscarMovimientosSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const consulta = _normalizarTexto(p.q);
+    const digitos = String(p.q || "").replace(/\D/g, "");
+    if (!consulta && !digitos) return { ok: true, resultados: [] };
+
+    const resultados = [];
+    const filas = _hoja("movimientos_caja").getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      const m = filas[i];
+      if (String(m[9] || "").trim() !== "") continue; // espejo de cuota: no editable aca
+      const conceptoNorm = _normalizarTexto(m[4]);
+      const categoriaNorm = _normalizarTexto(m[3]);
+      const comprobanteNorm = _normalizarTexto(m[6]);
+      const coincide =
+        (digitos && String(m[0]) === digitos) ||
+        (consulta && (conceptoNorm.indexOf(consulta) >= 0 ||
+          categoriaNorm.indexOf(consulta) >= 0 ||
+          comprobanteNorm.indexOf(consulta) >= 0));
+      if (!coincide) continue;
+      const fecha = _aFecha(m[1]);
+      resultados.push({
+        id: m[0], fecha: fecha ? _iso(fecha) : "", tipo: String(m[2] || ""),
+        categoria: String(m[3] || ""), concepto: String(m[4] || ""),
+        monto: _round2(m[5]), comprobante: String(m[6] || ""),
+        interviene: String(m[7] || ""), metodo: String(m[8] || "Efectivo"),
+        observaciones: String(m[10] || ""),
+      });
+    }
+    resultados.sort(function (a, b) {
+      return (a.fecha < b.fecha ? 1 : -1) || (Number(b.id) - Number(a.id));
+    });
+    return { ok: true, resultados: resultados.slice(0, 25) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _editarMovimiento(p) {
+  const encontrado = _filaMovimientoPorId(p.id);
+  if (encontrado.fila < 0) throw new Error("Movimiento no encontrado: " + p.id);
+  const hoja = encontrado.hoja;
+  const fila = encontrado.fila;
+  const valores = hoja.getRange(fila, 1, 1, 11).getValues()[0];
+  if (String(valores[9] || "").trim() !== "") {
+    throw new Error("Este movimiento corresponde a un cobro de cuota: editalo desde Editar cuota");
+  }
+
+  if (p.accion === "anular") {
+    hoja.getRange(fila, 3).setValue("Anulado");
+    return { ok: true, accion: "anular", id: valores[0] };
+  }
+
+  const monto = _round2(_numero(p.monto, "monto"));
+  if (!(monto > 0)) throw new Error("El monto debe ser mayor que cero");
+  const tipo = String(p.tipo || "").trim() === "Ingreso" ? "Ingreso" : "Egreso";
+
+  hoja.getRange(fila, 2).setValue(p.fecha || valores[1]);
+  hoja.getRange(fila, 3).setValue(tipo);
+  hoja.getRange(fila, 4).setValue(String(p.categoria || "").trim());
+  hoja.getRange(fila, 5).setValue(String(p.concepto || "").trim());
+  hoja.getRange(fila, 6).setValue(monto);
+  hoja.getRange(fila, 7).setValue(String(p.comprobante || "").trim());
+  hoja.getRange(fila, 8).setValue(String(p.interviene || "").trim());
+  if (p.metodo) hoja.getRange(fila, 9).setValue(String(p.metodo).trim());
+  hoja.getRange(fila, 11).setValue(String(p.observaciones || "").trim());
+
+  return { ok: true, accion: "editar", id: valores[0], tipo: tipo, monto: monto };
 }
 
 // Orden de columnas movimientos_caja:

@@ -45,6 +45,19 @@ class TestAdminCelular(unittest.TestCase):
         self.assertIn("p.socios", gs)
         self.assertIn("_sociosListaSeguro", gs)
 
+    def test_editar_ingreso_egreso_y_anular(self):
+        html = leer("docs/admin.html")
+        self.assertIn('id="formEditarMovimiento"', html)
+        self.assertIn('id="buscarMovimiento"', html)
+        self.assertIn('id="btnAnularMov"', html)
+        js = leer("docs/js/admin.js")
+        self.assertIn("abrirEditorMovimiento", js)
+        self.assertIn("editar_buscar_mov", js)
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("_buscarMovimientosSeguro", gs)
+        self.assertIn("_editarMovimiento", gs)
+        self.assertIn('"Anulado"', gs)
+
     def test_interviene_es_desplegable_de_cobradores(self):
         html = leer("docs/admin.html")
         self.assertIn('<select id="movInterviene" name="interviene">', html)

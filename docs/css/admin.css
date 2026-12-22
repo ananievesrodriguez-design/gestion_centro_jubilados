@@ -40,6 +40,9 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .btn-anular { width: 100%; min-height: 56px; margin-top: .6rem; border: 2px solid #b3261e; border-radius: 14px;
   background: #fff; color: #b3261e; font-size: 1.05rem; font-weight: 800; cursor: pointer; }
 .sugerencias button .sub { display: block; font-size: .85rem; color: #617488; }
+.separador-edicion { border: 0; border-top: 2px dashed #ccd8e0; margin: 1.4rem 0 1rem; }
+.titulo-edicion { font-size: 1.15rem; margin: .2rem 0 1rem; }
+.seccion-corregir { margin-top: .4rem; }
 .check-clave { display: flex; align-items: center; gap: .5rem; font-weight: 400; margin-top: .4rem; }
 .check-clave input { width: 22px; height: 22px; min-height: auto; }
 .estado-envio { margin-top: 1rem; font-weight: 700; }

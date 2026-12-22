@@ -221,25 +221,27 @@ async function cargarSociosProtegidos(clave) {
 let promesaCobradores = null;
 let claveCobradores = "";
 function poblarDesplegableCobradores(lista) {
-    const select = $("movInterviene");
-    if (!select) return;
-    const previo = select.value;
-    select.innerHTML = "";
-    const agregar = (valor, texto) => {
-        const opcion = document.createElement("option");
-        opcion.value = valor;
-        opcion.textContent = texto;
-        select.appendChild(opcion);
-    };
-    agregar("", "— Elegir (opcional) —");
-    agregar("Sede Central", "Sede Central");
-    (lista || []).forEach((cobrador) => {
-        const nombre = String(cobrador.nombre || "").trim();
-        if (nombre && nombre !== "Sede Central") agregar(nombre, nombre);
+    ["movInterviene", "editarMovInterviene"].forEach((idSelect) => {
+        const select = $(idSelect);
+        if (!select) return;
+        const previo = select.value;
+        select.innerHTML = "";
+        const agregar = (valor, texto) => {
+            const opcion = document.createElement("option");
+            opcion.value = valor;
+            opcion.textContent = texto;
+            select.appendChild(opcion);
+        };
+        agregar("", "— Elegir (opcional) —");
+        agregar("Sede Central", "Sede Central");
+        (lista || []).forEach((cobrador) => {
+            const nombre = String(cobrador.nombre || "").trim();
+            if (nombre && nombre !== "Sede Central") agregar(nombre, nombre);
+        });
+        if (previo && Array.from(select.options).some((o) => o.value === previo)) {
+            select.value = previo;
+        }
     });
-    if (previo && Array.from(select.options).some((o) => o.value === previo)) {
-        select.value = previo;
-    }
 }
 async function cargarCobradoresProtegidos(clave) {
     if (!clave || !CONFIG.endpoint) return false;
@@ -571,6 +573,121 @@ $("btnAnular").addEventListener("click", async () => {
         if (resultado && resultado.ok) {
             mostrarEstado("✅ Cobro anulado. Ya no suma en balances ni en la matriz.", "ok");
             $("editorCuota").hidden = true;
+        } else {
+            mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+        }
+    } catch (error) {
+        mostrarEstado("No se pudo enviar (¿sin conexión?). Probá de nuevo.", "error");
+    } finally { boton.disabled = false; }
+});
+
+/* ---------- Corregir / anular un ingreso o egreso ya cargado ---------- */
+function fijarTipoMovEditado(tipo) {
+    const esIngreso = tipo === "Ingreso";
+    $("editarMovTipoValor").value = esIngreso ? "Ingreso" : "Egreso";
+    $("editTabIngreso").classList.toggle("activa", esIngreso);
+    $("editTabEgreso").classList.toggle("activa", !esIngreso);
+}
+$("editTabIngreso").addEventListener("click", () => fijarTipoMovEditado("Ingreso"));
+$("editTabEgreso").addEventListener("click", () => fijarTipoMovEditado("Egreso"));
+function abrirEditorMovimiento(mov) {
+    $("editarMovId").value = String(mov.id);
+    fijarTipoMovEditado(mov.tipo === "Ingreso" ? "Ingreso" : "Egreso");
+    $("editarMovFecha").value = mov.fecha || "";
+    $("editarMovMetodo").value = mov.metodo || "Efectivo";
+    $("editarMovCategoria").value = mov.categoria || "Varios";
+    $("editarMovConcepto").value = mov.concepto || "";
+    $("editarMovMonto").value = String(mov.monto ?? "");
+    $("editarMovComprobante").value = mov.comprobante || "";
+    const interviene = $("editarMovInterviene");
+    if (mov.interviene && !Array.from(interviene.options).some((o) => o.value === mov.interviene)) {
+        const opcion = document.createElement("option");
+        opcion.value = mov.interviene;
+        opcion.textContent = mov.interviene;
+        interviene.appendChild(opcion);
+    }
+    interviene.value = mov.interviene || "";
+    $("editarMovObs").value = mov.observaciones || "";
+    $("editorMovInfo").textContent =
+        `Corrigiendo: ${mov.tipo} · ${fechaCorta(mov.fecha)} · ${mov.categoria} · $${Number(mov.monto).toLocaleString("es-AR", {minimumFractionDigits: 2})}${mov.comprobante ? " · " + mov.comprobante : ""}`;
+    $("editorMovimiento").hidden = false;
+    $("resultadosMovimientos").hidden = true;
+    document.querySelector("#formEditarMovimiento button[type=submit]")?.focus();
+}
+let timerBusquedaMov = null;
+async function buscarMovimientosEditables() {
+    const caja = $("resultadosMovimientos");
+    const q = $("buscarMovimiento").value.trim();
+    const clave = document.querySelector("#formEditarMovimiento .clave-input")?.value.trim() || "";
+    if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
+    if (!clave) {
+        caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede para buscar.</button>`;
+        caja.hidden = false;
+        return;
+    }
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            editar_buscar_mov: "1", clave, q,
+        }));
+        if (!resultado || !resultado.ok) {
+            mostrarEstado(`❌ No se pudo buscar: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+            caja.hidden = true;
+            return;
+        }
+        const lista = resultado.resultados || [];
+        caja.innerHTML = "";
+        if (!lista.length) {
+            caja.innerHTML = `<button type="button" disabled>Sin movimientos para “${q}”.</button>`;
+        } else {
+            lista.forEach((mov) => {
+                const boton = document.createElement("button");
+                boton.type = "button";
+                boton.dataset.mov = JSON.stringify(mov);
+                boton.innerHTML = `#${mov.id} · ${mov.tipo} · ${mov.concepto}` +
+                    `<span class="sub">${fechaCorta(mov.fecha)} · ${mov.categoria} · $${Number(mov.monto).toLocaleString("es-AR", {minimumFractionDigits: 2})}${mov.comprobante ? " · " + mov.comprobante : ""}</span>`;
+                caja.appendChild(boton);
+            });
+        }
+        caja.hidden = false;
+    } catch (error) {
+        mostrarEstado("No se pudo buscar (¿sin conexión?). Probá de nuevo.", "error");
+    }
+}
+$("buscarMovimiento").addEventListener("input", () => {
+    clearTimeout(timerBusquedaMov);
+    timerBusquedaMov = setTimeout(buscarMovimientosEditables, 350);
+});
+$("resultadosMovimientos").addEventListener("pointerdown", (evento) => {
+    const boton = evento.target.closest("button[data-mov]");
+    if (!boton) return;
+    evento.preventDefault();
+    try { abrirEditorMovimiento(JSON.parse(boton.dataset.mov)); } catch (e) { /* noop */ }
+});
+$("formEditarMovimiento").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
+    if (await enviarFormulario(evento.target)) {
+        mostrarEstado("✅ Movimiento corregido. Volvé a buscar para seguir editando.", "ok");
+        $("editorMovimiento").hidden = true;
+        $("resultadosMovimientos").hidden = true;
+    }
+});
+$("btnAnularMov").addEventListener("click", async () => {
+    const id = $("editarMovId").value;
+    if (!id) return;
+    const info = $("editorMovInfo").textContent;
+    if (!window.confirm(`¿Anular este movimiento?\n\n${info}\n\nQueda como “Anulado” en el historial y deja de sumar en balances y reportes. No se borra.`)) return;
+    const clave = claveCompleta($("formEditarMovimiento"));
+    if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
+    const boton = $("btnAnularMov");
+    boton.disabled = true;
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            tipo_form: "movimiento_editar", accion: "anular", id, clave,
+        }));
+        if (resultado && resultado.ok) {
+            mostrarEstado("✅ Movimiento anulado. Ya no suma en balances ni en reportes.", "ok");
+            $("editorMovimiento").hidden = true;
         } else {
             mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
         }

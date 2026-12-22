@@ -52,6 +52,9 @@ function doGet(e) {
   if (p.callback && p.cobradores) {
     return _jsonp(p.callback, _cobradoresSeguro(p));
   }
+  if (p.callback && p.editar_buscar) {
+    return _jsonp(p.callback, _buscarCobrosSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -67,6 +70,7 @@ function _ejecutarSeguro(p) {
     if (!p.clave || p.clave !== CLAVE_ADMIN) {
       return { ok: false, error: "Clave incorrecta" };
     }
+    if (p.tipo_form === "cuota_editar") return _editarCuota(p);
     if (p.tipo_form === "cuota") return _cargarCuota(p);
     if (p.tipo_form === "movimiento") return _cargarMovimiento(p);
     return { ok: false, error: "Falta tipo_form" };
@@ -298,6 +302,137 @@ function _cargarCuota(p) {
     cantidad: asignaciones.length, total: montoTotal,
     primerPeriodo: asignaciones[0] ? asignaciones[0].periodo : "",
     ultimoPeriodo: asignaciones.length ? asignaciones[asignaciones.length - 1].periodo : "",
+  };
+}
+
+/* ---------------- Editar / anular un cobro ya cargado ---------------- */
+function _filaCobroPorId(id) {
+  const hoja = _hoja("cobro_cuotas");
+  const ultima = hoja.getLastRow();
+  if (ultima < 2) return { hoja: hoja, fila: -1 };
+  const valores = hoja.getRange(2, 1, ultima - 1, 1).getValues();
+  const buscado = String(id || "").replace(/\D/g, "");
+  for (let i = 0; i < valores.length; i++) {
+    if (String(valores[i][0]).replace(/\D/g, "") === buscado) {
+      return { hoja: hoja, fila: i + 2 };
+    }
+  }
+  return { hoja: hoja, fila: -1 };
+}
+
+function _normalizarTexto(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function _buscarCobrosSeguro(p) {
+  try {
+    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    const consulta = _normalizarTexto(p.q);
+    const digitos = String(p.q || "").replace(/\D/g, "");
+    if (!consulta && !digitos) return { ok: true, resultados: [] };
+
+    const sociosPorId = {};
+    const filasSocios = _hoja("socios").getDataRange().getValues();
+    for (let i = 1; i < filasSocios.length; i++) {
+      const s = filasSocios[i];
+      sociosPorId[String(s[0])] = {
+        nro_socio: String(s[1] || s[0] || ""),
+        nombre: (String(s[2] || "").toUpperCase() + ", " + String(s[3] || ""))
+          .trim().replace(/,$/, ""),
+      };
+    }
+
+    const resultados = [];
+    const filas = _hoja("cobro_cuotas").getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      const c = filas[i];
+      const socio = sociosPorId[String(c[3])] || { nro_socio: String(c[3] || ""), nombre: "" };
+      const nombreNorm = _normalizarTexto(socio.nombre);
+      const reciboNorm = _normalizarTexto(c[1]);
+      const coincide =
+        (digitos && (socio.nro_socio === digitos || String(c[0]) === digitos)) ||
+        (consulta && (nombreNorm.indexOf(consulta) >= 0 || reciboNorm.indexOf(consulta) >= 0));
+      if (!coincide) continue;
+      const fecha = _aFecha(c[2]);
+      resultados.push({
+        id: c[0], nro_recibo: String(c[1] || ""), fecha: fecha ? _iso(fecha) : "",
+        socio_id: c[3], nro_socio: socio.nro_socio, socio_nombre: socio.nombre,
+        periodo: String(c[4] || ""), mes: c[5] === "" ? "" : Number(c[5]),
+        anio: c[6] === "" ? "" : Number(c[6]), monto: _round2(c[7]),
+        metodo_pago: String(c[8] || "Efectivo"), cobrador_id: c[9],
+        estado: String(c[10] || "PAGADO").toUpperCase(), tipo_concepto: String(c[11] || ""),
+        observaciones: String(c[12] || ""),
+      });
+    }
+    resultados.sort(function (a, b) {
+      return (a.fecha < b.fecha ? 1 : -1) || (Number(b.id) - Number(a.id));
+    });
+    return { ok: true, resultados: resultados.slice(0, 25) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function _editarCuota(p) {
+  const encontrado = _filaCobroPorId(p.id);
+  if (encontrado.fila < 0) throw new Error("Cobro no encontrado: " + p.id);
+  const hoja = encontrado.hoja;
+  const fila = encontrado.fila;
+  const valores = hoja.getRange(fila, 1, 1, 13).getValues()[0];
+
+  if (p.accion === "anular") {
+    hoja.getRange(fila, 11).setValue("ANULADO");
+    return { ok: true, accion: "anular", id: valores[0] };
+  }
+
+  const monto = _round2(_numero(p.monto, "monto"));
+  if (!(monto > 0)) throw new Error("El monto debe ser mayor que cero");
+
+  const mesTexto = String(p.mes || "").trim();
+  const anioTexto = String(p.anio || "").trim();
+  let mes = "", anio = "";
+  let periodo = String(p.periodo || "").trim();
+  if (mesTexto || anioTexto) {
+    mes = Number(mesTexto);
+    anio = Number(anioTexto);
+    if (!Number.isInteger(mes) || mes < 1 || mes > 12 || !Number.isInteger(anio) || anio < 1900) {
+      throw new Error("Mes o año inválidos");
+    }
+    if (!periodo) periodo = MESES_ES[mes - 1] + " " + anio;
+    // El mes no puede quedar duplicado en otro cobro pagado del mismo socio
+    const socioId = String(valores[3]);
+    const todas = hoja.getDataRange().getValues();
+    for (let i = 1; i < todas.length; i++) {
+      if (i + 1 === fila) continue;
+      const c = todas[i];
+      if (String(c[3]) !== socioId) continue;
+      const estado = String(c[10] || "").trim().toLowerCase();
+      if (estado && estado !== "pagado") continue;
+      const cubiertos = _periodosCubiertos({
+        periodo: c[4], mes: c[5], anio: c[6], fecha: _aFecha(c[2]),
+      });
+      for (let j = 0; j < cubiertos.length; j++) {
+        if (cubiertos[j][0] === anio && cubiertos[j][1] === mes) {
+          throw new Error("Ese mes ya figura pagado en otro cobro de este socio ("
+            + MESES_ES[mes - 1] + " " + anio + ")");
+        }
+      }
+    }
+  }
+
+  // Solo se tocan los campos editables; id, socio y tipo_concepto quedan como estan.
+  hoja.getRange(fila, 2).setValue(String(p.nro_recibo || "").trim());
+  if (p.fecha) hoja.getRange(fila, 3).setValue(_iso(_aFecha(p.fecha)));
+  hoja.getRange(fila, 5).setValue(periodo);
+  hoja.getRange(fila, 6).setValue(mes);
+  hoja.getRange(fila, 7).setValue(anio);
+  hoja.getRange(fila, 8).setValue(monto);
+  if (p.metodo_pago) hoja.getRange(fila, 9).setValue(String(p.metodo_pago).trim());
+  hoja.getRange(fila, 13).setValue(String(p.observaciones || "").trim());
+
+  return {
+    ok: true, accion: "editar", id: valores[0],
+    periodo: periodo, mes: mes, anio: anio, monto: monto,
   };
 }
 

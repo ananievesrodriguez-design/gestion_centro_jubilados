@@ -40,6 +40,19 @@ class TestCargaCuotaPorMeses(unittest.TestCase):
         self.assertIn('id="ayudaComprobanteMov"', html)
         self.assertIn("actualizarAyudaComprobantes", leer("docs/js/admin.js"))
 
+    def test_editar_cuota_existe_y_no_duplica_meses(self):
+        html = leer("docs/admin.html")
+        self.assertIn('id="formEditar"', html)
+        self.assertIn('id="buscarCobro"', html)
+        self.assertIn('id="btnAnular"', html)
+        js = leer("docs/js/admin.js")
+        self.assertIn("abrirEditor", js)
+        self.assertIn("editar_buscar", js)
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("_buscarCobrosSeguro", gs)
+        self.assertIn("_editarCuota", gs)
+        self.assertIn("ya figura pagado en otro cobro", gs)
+
     def test_conector_reparte_y_controla_repetidos(self):
         gs = leer("apps_script/Codigo.gs")
         self.assertIn("cantidad_meses", gs)

@@ -45,13 +45,29 @@ function claveCompleta(form) {
 function mostrarFormulario(esCuota) {
     $("formCuota").hidden = !esCuota;
     $("formMovimiento").hidden = esCuota;
+    $("formEditar").hidden = true;
     $("tabCuota").classList.toggle("activa", esCuota);
     $("tabMovimiento").classList.toggle("activa", !esCuota);
+    if ($("tabEditar")) $("tabEditar").classList.toggle("activa", false);
     $("tabCuota").setAttribute("aria-selected", String(esCuota));
     $("tabMovimiento").setAttribute("aria-selected", String(!esCuota));
+    if ($("tabEditar")) $("tabEditar").setAttribute("aria-selected", "false");
+}
+function mostrarEditar() {
+    $("formCuota").hidden = true;
+    $("formMovimiento").hidden = true;
+    $("formEditar").hidden = false;
+    $("tabCuota").classList.toggle("activa", false);
+    $("tabMovimiento").classList.toggle("activa", false);
+    $("tabEditar").classList.toggle("activa", true);
+    $("tabCuota").setAttribute("aria-selected", "false");
+    $("tabMovimiento").setAttribute("aria-selected", "false");
+    $("tabEditar").setAttribute("aria-selected", "true");
+    $("buscarCobro").focus();
 }
 $("tabCuota").addEventListener("click", () => mostrarFormulario(true));
 $("tabMovimiento").addEventListener("click", () => mostrarFormulario(false));
+$("tabEditar").addEventListener("click", mostrarEditar);
 $("tabIngreso").addEventListener("click", () => {
     $("movTipo").value = "Ingreso";
     $("tabIngreso").classList.add("activa"); $("tabEgreso").classList.remove("activa");
@@ -460,6 +476,109 @@ $("formCuota").addEventListener("submit", async (evento) => {
         mostrarEstado("✅ Cuota guardada. Podés seguir cargando o volver a la matriz.", "ok");
     }
 });
+/* ---------- Editar / anular un cobro ya cargado ---------- */
+function fechaCorta(iso) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || "-");
+}
+function abrirEditor(cobro) {
+    $("editarId").value = String(cobro.id);
+    $("editarFecha").value = cobro.fecha || "";
+    $("editarMetodo").value = cobro.metodo_pago || "Efectivo";
+    $("editarMes").value = cobro.mes === "" || cobro.mes == null ? "" : String(cobro.mes);
+    $("editarAnio").value = cobro.anio === "" || cobro.anio == null ? "" : String(cobro.anio);
+    $("editarPeriodo").value = cobro.periodo || "";
+    $("editarMonto").value = String(cobro.monto ?? "");
+    $("editarRecibo").value = cobro.nro_recibo || "";
+    $("editarObs").value = cobro.observaciones || "";
+    $("editorInfo").textContent =
+        `Corrigiendo: Socio N° ${cobro.nro_socio} — ${cobro.socio_nombre} · ${cobro.periodo} · ${fechaCorta(cobro.fecha)} · $${Number(cobro.monto).toLocaleString("es-AR", {minimumFractionDigits: 2})} (${cobro.estado}). El socio no se puede cambiar desde acá.`;
+    $("editorCuota").hidden = false;
+    $("resultadosBuscar").hidden = true;
+    document.querySelector("#formEditar button[type=submit]")?.focus();
+}
+let timerBusquedaEditar = null;
+async function buscarCobros() {
+    const caja = $("resultadosBuscar");
+    const q = $("buscarCobro").value.trim();
+    const clave = document.querySelector("#formEditar .clave-input")?.value.trim() || "";
+    if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
+    if (!clave) {
+        caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede para buscar.</button>`;
+        caja.hidden = false;
+        return;
+    }
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            editar_buscar: "1", clave, q,
+        }));
+        if (!resultado || !resultado.ok) {
+            mostrarEstado(`❌ No se pudo buscar: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+            caja.hidden = true;
+            return;
+        }
+        const lista = resultado.resultados || [];
+        caja.innerHTML = "";
+        if (!lista.length) {
+            caja.innerHTML = `<button type="button" disabled>Sin cobros para “${q}”.</button>`;
+        } else {
+            lista.forEach((cobro) => {
+                const boton = document.createElement("button");
+                boton.type = "button";
+                boton.dataset.cobro = JSON.stringify(cobro);
+                boton.innerHTML = `#${cobro.id} · Socio N° ${cobro.nro_socio} — ${cobro.socio_nombre}` +
+                    `<span class="sub">${cobro.periodo || "-"} · ${fechaCorta(cobro.fecha)} · $${Number(cobro.monto).toLocaleString("es-AR", {minimumFractionDigits: 2})} · ${cobro.estado}${cobro.nro_recibo ? " · " + cobro.nro_recibo : ""}</span>`;
+                caja.appendChild(boton);
+            });
+        }
+        caja.hidden = false;
+    } catch (error) {
+        mostrarEstado("No se pudo buscar (¿sin conexión?). Probá de nuevo.", "error");
+    }
+}
+$("buscarCobro").addEventListener("input", () => {
+    clearTimeout(timerBusquedaEditar);
+    timerBusquedaEditar = setTimeout(buscarCobros, 350);
+});
+$("resultadosBuscar").addEventListener("pointerdown", (evento) => {
+    const boton = evento.target.closest("button[data-cobro]");
+    if (!boton) return;
+    evento.preventDefault();
+    try { abrirEditor(JSON.parse(boton.dataset.cobro)); } catch (e) { /* noop */ }
+});
+$("formEditar").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
+    if (await enviarFormulario(evento.target)) {
+        mostrarEstado("✅ Cobro corregido. Volvé a buscar para seguir editando.", "ok");
+        $("editorCuota").hidden = true;
+        $("resultadosBuscar").hidden = true;
+    }
+});
+$("btnAnular").addEventListener("click", async () => {
+    const id = $("editarId").value;
+    if (!id) return;
+    const info = $("editorInfo").textContent;
+    if (!window.confirm(`¿Anular este cobro?\n\n${info}\n\nEl cobro queda como ANULADO y deja de sumar en el balance y la matriz. No se borra el historial.`)) return;
+    const clave = claveCompleta($("formEditar"));
+    if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
+    const boton = $("btnAnular");
+    boton.disabled = true;
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            tipo_form: "cuota_editar", accion: "anular", id, clave,
+        }));
+        if (resultado && resultado.ok) {
+            mostrarEstado("✅ Cobro anulado. Ya no suma en balances ni en la matriz.", "ok");
+            $("editorCuota").hidden = true;
+        } else {
+            mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+        }
+    } catch (error) {
+        mostrarEstado("No se pudo enviar (¿sin conexión?). Probá de nuevo.", "error");
+    } finally { boton.disabled = false; }
+});
+
 $("formMovimiento").addEventListener("submit", async (evento) => {
     evento.preventDefault();
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }

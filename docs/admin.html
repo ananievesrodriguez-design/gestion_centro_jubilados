@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Administración — Centro de Jubilados El Alto</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/admin.css?v=4">
+    <link rel="stylesheet" href="css/admin.css?v=5">
 </head>
 <body>
 <header class="admin-topbar">
@@ -25,6 +25,7 @@
     <div class="segmented" role="tablist" aria-label="Tipo de carga">
         <button type="button" id="tabCuota" class="segmented-btn activa" aria-selected="true">💵 Cuota</button>
         <button type="button" id="tabMovimiento" class="segmented-btn" aria-selected="false">🧾 Ingreso / Egreso</button>
+        <button type="button" id="tabEditar" class="segmented-btn" aria-selected="false">✏️ Editar cuota</button>
     </div>
 
     <!-- ============ CUOTA ============ -->
@@ -155,6 +156,63 @@
         <button type="submit" class="btn-guardar">🧾 Guardar movimiento en la planilla</button>
     </form>
 
+    <!-- ============ EDITAR CUOTA ============ -->
+    <form id="formEditar" novalidate hidden>
+        <input type="hidden" name="tipo_form" value="cuota_editar">
+        <input type="hidden" id="editarId" name="id">
+        <div class="campo">
+            <label for="buscarCobro">Buscar cobro (socio, apellido, número o recibo)</label>
+            <input type="text" id="buscarCobro" placeholder="Ej.: Agudo, 1 o R-AGUDO-11-2026" autocomplete="off">
+            <div id="resultadosBuscar" class="sugerencias" hidden></div>
+        </div>
+        <div id="editorCuota" hidden>
+            <p class="ayuda-periodo" id="editorInfo"></p>
+            <div class="fila-2">
+                <div class="campo">
+                    <label for="editarFecha">Fecha del cobro</label>
+                    <input type="date" id="editarFecha" name="fecha" required>
+                </div>
+                <div class="campo">
+                    <label for="editarMetodo">Método de pago</label>
+                    <select id="editarMetodo" name="metodo_pago">
+                        <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Otro</option>
+                    </select>
+                </div>
+            </div>
+            <div class="fila-2">
+                <div class="campo">
+                    <label for="editarMes">Mes</label>
+                    <input type="number" id="editarMes" name="mes" inputmode="numeric" min="1" max="12">
+                </div>
+                <div class="campo">
+                    <label for="editarAnio">Año</label>
+                    <input type="number" id="editarAnio" name="anio" inputmode="numeric">
+                </div>
+            </div>
+            <div class="campo">
+                <label for="editarPeriodo">Período (texto)</label>
+                <input type="text" id="editarPeriodo" name="periodo">
+            </div>
+            <div class="fila-2">
+                <div class="campo">
+                    <label for="editarMonto">Monto ($)</label>
+                    <input type="number" id="editarMonto" name="monto" inputmode="decimal" min="0.01" step="0.01" required>
+                </div>
+                <div class="campo">
+                    <label for="editarRecibo">N° de recibo</label>
+                    <input type="text" id="editarRecibo" name="nro_recibo" autocomplete="off">
+                </div>
+            </div>
+            <div class="campo">
+                <label for="editarObs">Observaciones</label>
+                <input type="text" id="editarObs" name="observaciones" autocomplete="off">
+            </div>
+            <div class="campo clave-campo"></div>
+            <button type="submit" class="btn-guardar">✏️ Guardar corrección</button>
+            <button type="button" class="btn-anular" id="btnAnular">🚫 Anular este cobro</button>
+        </div>
+    </form>
+
     <div id="estadoEnvio" class="estado-envio" role="status" aria-live="polite"></div>
 
     <details class="ayuda">
@@ -169,6 +227,6 @@
     </details>
 </main>
 
-<script src="js/admin.js?v=10"></script>
+<script src="js/admin.js?v=11"></script>
 </body>
 </html>

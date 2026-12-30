@@ -22,7 +22,7 @@
  * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
 const CLAVE_ADMIN = "CLAVE";
-const ID_PLANILLA = ""; // <-- pegar el ID de tu planilla de gestion (entre /d/ y /edit). NUNCA versionar la clave real en el repo.
+const ID_PLANILLA = ""; // Pegar el ID de tu planilla de gestion (entre /d/ y /edit). NUNCA versionar la clave real en el repo.
 
 function doGet(e) {
   const p = (e && e.parameter) || {};

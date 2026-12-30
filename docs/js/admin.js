@@ -651,14 +651,19 @@ async function cargarListadoCaja() {
         return;
     }
     cuerpo.innerHTML = `<tr><td colspan="6">Cargando movimientos…</td></tr>`;
+    const avisoUsuario = window.CentroAcceso.leerUsuario();
+    if (avisoUsuario && avisoUsuario.toLowerCase() !== "admin") {
+        mostrarEstado(`Aviso: el usuario recordado es “${avisoUsuario}”. Si el script espera otro usuario, vas a ver “Usuario o clave incorrectos”.`, "error");
+    }
     try {
         const params = window.CentroAcceso.aplicarA(new URLSearchParams({
             movimientos_listar: "1", limite: "100",
         }));
         const resultado = await pedirJsonpParams(params);
         if (!resultado || !resultado.ok) {
-            mostrarEstado(`❌ No se pudo cargar Caja: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
-            cuerpo.innerHTML = `<tr><td colspan="6">No se pudieron cargar los movimientos.</td></tr>`;
+            const detalle = (resultado && resultado.error) || "sin respuesta del conector";
+            mostrarEstado(`❌ No se pudo cargar Caja: ${detalle}.`, "error");
+            cuerpo.innerHTML = `<tr><td colspan="6">No se pudieron cargar los movimientos (${esc(detalle)}).</td></tr>`;
             return;
         }
         listadoCajaCache = resultado.resultados || [];

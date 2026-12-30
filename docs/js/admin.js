@@ -42,7 +42,6 @@ async function alCambiarClaveGlobal() {
         const idPendiente = cobroPendienteMatriz;
         cobroPendienteMatriz = null;
         abrirCobroDesdeMatriz(idPendiente);
-        return;
     }
     try { await cargarSociosProtegidos(clave); refrescarBusqueda(); } catch (e) { /* sigue la lista publica */ }
     cargarCobradoresProtegidos(clave).catch(() => {});

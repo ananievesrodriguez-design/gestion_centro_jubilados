@@ -15,7 +15,7 @@ class TestCargaCuotaPorMeses(unittest.TestCase):
         self.assertIn('id="cantidadMeses"', html)
         self.assertIn('id="mesInicio"', html)
         self.assertIn('id="vistaPreviaPeriodo"', html)
-        self.assertIn("Total que paga el socio", html)
+        self.assertIn("¿Cuánto pagó en total?", html)
         self.assertNotIn('id="cuotaPeriodo"', html)  # chau, campo periodo confuso
         self.assertNotIn('id="cuotaMes"', html)
 

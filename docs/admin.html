@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Administración — Centro de Jubilados El Alto</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/admin.css?v=8">
+    <link rel="stylesheet" href="css/admin.css?v=9">
 </head>
 <body>
 <header class="admin-topbar">
@@ -17,21 +17,58 @@
     </div>
     <h1>Administración</h1>
     <nav class="menu-panel" aria-label="Secciones de administración">
-        <button type="button" id="tabCuota" class="menu-btn activa" aria-selected="true">💵 Cuotas</button>
+        <button type="button" id="tabInicio" class="menu-btn" aria-selected="false">🏠 Inicio</button>
+        <button type="button" id="tabCuota" class="menu-btn" aria-selected="false">💵 Cobrar cuota</button>
         <button type="button" id="tabMovimiento" class="menu-btn" aria-selected="false">🧾 Caja</button>
-        <button type="button" id="tabEditar" class="menu-btn" aria-selected="false">✏️ Editar cuota</button>
+        <button type="button" id="tabEditar" class="menu-btn" aria-selected="false">✏️ Corregir pago</button>
         <button type="button" id="tabSocios" class="menu-btn" aria-selected="false">👥 Socios</button>
         <button type="button" id="tabNovedades" class="menu-btn" aria-selected="false">📰 Novedades</button>
-        <button type="button" id="tabConfig" class="menu-btn" aria-selected="false">⚙️ Configuración</button>
-        <a class="menu-btn menu-enlace" href="reportes.html">📊 Reportes</a>
-        <a class="menu-btn menu-enlace" href="matriz.html">📋 Matriz (PDF)</a>
+        <button type="button" id="tabConfig" class="menu-btn" aria-selected="false">⚙️ Ajustes</button>
+        <a class="menu-btn menu-enlace" href="reportes.html">📊 Ver balance</a>
+        <a class="menu-btn menu-enlace" href="matriz.html">📋 Ver pagos (Matriz)</a>
     </nav>
 </header>
 
 <main class="admin-main">
     <div id="avisoConfig" class="alert alert-warning" role="alert"></div>
 
-    <section class="tarjeta-clave" aria-label="Ingreso a la administración">
+    <section id="seccionInicio" class="inicio-bienvenida">
+        <h2>¡Hola! 👋 ¿Qué querés hacer?</h2>
+        <p class="inicio-ayuda">Tocá una opción. No hace falta saber de computación: cada pantalla te va guiando.</p>
+        <div class="inicio-grid">
+            <button type="button" class="inicio-btn" data-ir="Cuota">
+                <span class="inicio-icono">💵</span><span>Cobrar una cuota</span><small>El socio pagó su mensualidad</small>
+            </button>
+            <button type="button" class="inicio-btn" data-ir="Movimiento">
+                <span class="inicio-icono">🧾</span><span>Caja: ingresos y gastos</span><small>Ver movimientos, cargar o corregir</small>
+            </button>
+            <button type="button" class="inicio-btn" data-ir="Editar">
+                <span class="inicio-icono">✏️</span><span>Corregir un pago</span><small>Si cargaste algo mal, lo arreglás acá</small>
+            </button>
+            <button type="button" class="inicio-btn" data-ir="Socios">
+                <span class="inicio-icono">👥</span><span>Socios</span><small>Alta, datos y baja de socios</small>
+            </button>
+        </div>
+        <div class="inicio-secundarios">
+            <button type="button" class="btn-secundario-panel" data-ir="Novedades">📰 Publicar una novedad en el portal</button>
+            <a class="btn-secundario-panel inicio-enlace" href="matriz.html">📋 Ver quién pagó (Matriz con PDF)</a>
+            <a class="btn-secundario-panel inicio-enlace" href="reportes.html">📊 Ver balance e imprimir</a>
+        </div>
+        <details class="inicio-ayuda-detalle">
+            <summary>¿Es la primera vez? Leé esto (30 segundos)</summary>
+            <ol>
+                <li>Si te pide ingreso: escribí el <strong>usuario</strong> y la <strong>contraseña</strong> que te dieron, tildá <strong>Recordar</strong> y ya no te lo vuelve a pedir en este celular.</li>
+                <li>Para cobrar: <strong>💵 Cobrar una cuota</strong> → buscá al socio por número o apellido → tocá su nombre → completá fecha, meses y monto → <strong>Guardar</strong>. El recibo se genera solo.</li>
+                <li>Para un gasto o ingreso común: <strong>🧾 Caja</strong> → <strong>＋ Agregar</strong>.</li>
+                <li>¿Cargaste algo mal? No borres nada de la planilla: andá a <strong>✏️ Corregir</strong> y tocá el pago o movimiento. Anular = dejar sin efecto, queda registro.</li>
+                <li>Si algo falla, leé el mensaje en rojo: casi siempre dice el motivo (clave, conexión o dato faltante).</li>
+            </ol>
+        </details>
+    </section>
+
+    <section class="tarjeta-clave" id="tarjetaIngreso" aria-label="Ingreso a la administración" hidden>
+        <h2 class="titulo-edicion" style="margin-top:0">🔑 Ingreso</h2>
+        <p class="texto-ayuda">Escribí tu usuario y contraseña una sola vez. Si tildás “Recordar”, este celular ya no te los vuelve a pedir.</p>
         <div class="fila-clave">
             <div class="campo-inline">
                 <label for="usuarioGlobal">Usuario</label>
@@ -39,18 +76,17 @@
             </div>
             <div class="campo-inline">
                 <label for="claveGlobal">Contraseña</label>
-                <input type="password" id="claveGlobal" autocomplete="current-password" placeholder="Escribí la clave una vez…">
+                <input type="password" id="claveGlobal" autocomplete="current-password" placeholder="Tu contraseña">
             </div>
             <label class="check-clave"><input type="checkbox" id="claveRecordarGlobal"> Recordar en este celular</label>
         </div>
-        <p class="texto-ayuda">Un solo ingreso para todo el panel (también sirve en Matriz y Reportes). Al recordar, las listas se cargan solas.</p>
     </section>
 
     <!-- ============ CUOTA ============ -->
     <form id="formCuota" novalidate>
         <input type="hidden" name="tipo_form" value="cuota">
         <div class="campo">
-            <label for="socioBusqueda">Socio (buscá por número, nombre o apellido)</label>
+            <label for="socioBusqueda">1) ¿A quién le cobramos? (escribí número o apellido y tocá su nombre)</label>
             <input type="text" id="socioBusqueda" name="socio_texto"
                    placeholder="Ej.: 1, Eusebia o Agudo" autocomplete="off" required>
             <div id="socioSugerencias" class="sugerencias" hidden></div>
@@ -70,7 +106,7 @@
             </div>
         </div>
         <div class="campo">
-            <label for="cuotaTipoConcepto">Concepto</label>
+            <label for="cuotaTipoConcepto">2) ¿Qué está pagando?</label>
             <select id="cuotaTipoConcepto" name="tipo_concepto">
                 <option value="cuota_mensual" data-monto="2000">Cuota mensual (1 mes)</option>
                 <option value="cuota_semestral" data-monto="12000">Cuota semestral (6 meses)</option>
@@ -82,12 +118,12 @@
         <div id="grupoCantidadMeses">
             <div class="fila-2">
                 <div class="campo">
-                    <label for="cantidadMeses">¿Cuántos meses cubre?</label>
+                    <label for="cantidadMeses">3) ¿Cuántos meses paga?</label>
                     <input type="number" id="cantidadMeses" name="cantidad_meses" inputmode="numeric"
                            min="1" max="12" step="1" value="1" required>
                 </div>
                 <div class="campo">
-                    <label for="mesInicio">Primer mes que cubre</label>
+                    <label for="mesInicio">4) ¿Desde qué mes?</label>
                     <input type="month" id="mesInicio" name="mes_inicio" required>
                 </div>
             </div>
@@ -95,7 +131,7 @@
         <p id="avisoInscripcion" class="ayuda-periodo" hidden>La inscripción se carga como un pago único. No hace falta elegir meses.</p>
         <div class="fila-2">
             <div class="campo">
-                <label for="cuotaMonto">Total que paga el socio ($)</label>
+                <label for="cuotaMonto">5) ¿Cuánto pagó en total? ($)</label>
                 <input type="number" id="cuotaMonto" name="monto" inputmode="decimal" min="1" step="0.01" required>
             </div>
             <div class="campo">
@@ -109,7 +145,7 @@
             <label for="cuotaObs">Observaciones (opcional)</label>
             <input type="text" id="cuotaObs" name="observaciones" autocomplete="off">
         </div>
-        <button type="submit" class="btn-guardar">💵 Guardar cuota en la planilla</button>
+        <button type="submit" class="btn-guardar">💵 Guardar el cobro</button>
         <a id="volverMatriz" class="enlace-reportes" href="matriz.html" style="margin-top:.6rem" hidden>← Volver a la matriz</a>
         <a id="volverMatrizEditar" class="enlace-reportes" href="matriz.html" style="margin-top:.6rem" hidden>← Volver a la matriz</a>
     </form>
@@ -178,7 +214,7 @@
                 <option value="">— Elegir (opcional) —</option>
                 <option>Sede Central</option>
             </select>
-            <p class="texto-ayuda">La lista se completa con los cobradores de la planilla al escribir la clave.</p>
+            <p class="texto-ayuda">Elegí quién realizó el movimiento. Si ingresaste, la lista se completa sola.</p>
         </div>
         <div class="campo">
             <label for="movObs">Observaciones (opcional)</label>
@@ -460,6 +496,6 @@
 </main>
 
 <script src="js/acceso.js?v=1"></script>
-<script src="js/admin.js?v=16"></script>
+<script src="js/admin.js?v=17"></script>
 </body>
 </html>

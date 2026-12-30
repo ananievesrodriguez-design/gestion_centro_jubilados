@@ -92,6 +92,18 @@ class TestAdminCelular(unittest.TestCase):
         self.assertIn("movimientos_listar", js)
         self.assertIn("_listarMovimientosSeguro", leer("apps_script/Codigo.gs"))
 
+    def test_inicio_simple_y_clave_solo_si_hace_falta(self):
+        html = leer("docs/admin.html")
+        self.assertIn('id="seccionInicio"', html)
+        self.assertIn('id="tabInicio"', html)
+        self.assertIn("¿Qué querés hacer?", html)
+        self.assertRegex(html, r'id="tarjetaIngreso"[^>]*\bhidden\b')
+        js = leer("docs/js/admin.js")
+        self.assertIn("estaLogueado", leer("docs/js/acceso.js"))
+        # el formulario de cuota va numerado paso a paso
+        self.assertIn("1) ¿A quién le cobramos?", html)
+        self.assertIn("5) ¿Cuánto pagó en total?", html)
+
     def test_interviene_es_desplegable_de_cobradores(self):
         html = leer("docs/admin.html")
         self.assertIn('<select id="movInterviene" name="interviene">', html)

@@ -31,10 +31,13 @@ function recordarClaveSegunCheck() {
 }
 function sincronizarClaveGlobal() {
     window.CentroAcceso.sincronizar(["usuarioGlobal", "claveGlobal"]);
+    const tarjeta = $("tarjetaIngreso");
+    if (tarjeta) tarjeta.hidden = window.CentroAcceso.estaLogueado();
 }
 async function alCambiarClaveGlobal() {
     const clave = claveGlobal();
     recordarClaveSegunCheck();
+    sincronizarClaveGlobal();
     if (!clave) return;
     if (cobroPendienteMatriz) {
         const idPendiente = cobroPendienteMatriz;
@@ -53,15 +56,15 @@ async function alCambiarClaveGlobal() {
     cargarConfigPanel(clave).catch(() => {});
 }
 
-/* ---------- Menú del panel (estilo portal) ---------- */
-const SECCIONES_PANEL = ["Cuota", "Movimiento", "Editar", "Socios", "Novedades", "Config"];
+/* ---------- Menú del panel (estilo portal) + pantalla de inicio ---------- */
+const SECCIONES_PANEL = ["Inicio", "Cuota", "Movimiento", "Editar", "Socios", "Novedades", "Config"];
 const FORMULARIOS_PANEL = {
-    Cuota: "formCuota", Movimiento: "formMovimiento", Editar: "formEditar",
-    Socios: "formSocios", Novedades: "formNovedades", Config: "formConfig",
+    Inicio: "seccionInicio", Cuota: "formCuota", Movimiento: "formMovimiento",
+    Editar: "formEditar", Socios: "formSocios", Novedades: "formNovedades", Config: "formConfig",
 };
 const BOTONES_PANEL = {
-    Cuota: "tabCuota", Movimiento: "tabMovimiento", Editar: "tabEditar",
-    Socios: "tabSocios", Novedades: "tabNovedades", Config: "tabConfig",
+    Inicio: "tabInicio", Cuota: "tabCuota", Movimiento: "tabMovimiento",
+    Editar: "tabEditar", Socios: "tabSocios", Novedades: "tabNovedades", Config: "tabConfig",
 };
 function mostrarSeccion(nombre) {
     SECCIONES_PANEL.forEach((seccion) => {
@@ -83,15 +86,21 @@ function mostrarSeccion(nombre) {
     if (nombre === "Socios") $("buscarSocioPanel")?.focus();
     if (nombre === "Novedades") cargarNovedadesPanel(claveGlobal()).catch(() => {});
     if (nombre === "Config") cargarConfigPanel(claveGlobal()).catch(() => {});
+    mostrarEstado("", "");
+    window.scrollTo({top: 0, behavior: "smooth"});
 }
 function mostrarFormulario(esCuota) { mostrarSeccion(esCuota ? "Cuota" : "Movimiento"); }
 function mostrarEditar() { mostrarSeccion("Editar"); }
+$("tabInicio").addEventListener("click", () => mostrarSeccion("Inicio"));
 $("tabCuota").addEventListener("click", () => mostrarSeccion("Cuota"));
 $("tabMovimiento").addEventListener("click", () => mostrarSeccion("Movimiento"));
 $("tabEditar").addEventListener("click", () => mostrarSeccion("Editar"));
 $("tabSocios").addEventListener("click", () => mostrarSeccion("Socios"));
 $("tabNovedades").addEventListener("click", () => mostrarSeccion("Novedades"));
 $("tabConfig").addEventListener("click", () => mostrarSeccion("Config"));
+document.querySelectorAll("[data-ir]").forEach((btn) => {
+    btn.addEventListener("click", () => mostrarSeccion(btn.dataset.ir));
+});
 $("tabIngreso").addEventListener("click", () => {
     $("movTipo").value = "Ingreso";
     $("tabIngreso").classList.add("activa"); $("tabEgreso").classList.remove("activa");
@@ -462,7 +471,7 @@ async function enviarFormulario(form) {
     try {
         const resultado = await enviarPorJsonp(form, clave);
         if (resultado && resultado.ok) {
-            mostrarEstado("✅ Guardado en la planilla. Podés seguir cargando.", "ok");
+            mostrarEstado("✅ Listo, quedó guardado. Podés seguir cargando.", "ok");
             return true;
         }
         const detalle = (resultado && resultado.error) || "sin respuesta del conector";
@@ -495,7 +504,8 @@ $("formCuota").addEventListener("submit", async (evento) => {
             volver.href = `matriz.html${anioMatriz ? `?anio=${anioMatriz}` : ""}`;
             volver.hidden = false;
         }
-        mostrarEstado("✅ Cuota guardada. Podés seguir cargando o volver a la matriz.", "ok");
+        const vista = $("vistaPreviaPeriodo").textContent.trim();
+        mostrarEstado(`✅ Listo: cuota de ${nombreVisibleDe(socio)} guardada (${vista}). Ya podés cargar otra o volver a la matriz.`, "ok");
     }
 });
 /* ---------- Editar / anular un cobro ya cargado ---------- */
@@ -601,7 +611,7 @@ $("formEditar").addEventListener("submit", async (evento) => {
     evento.preventDefault();
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     if (await enviarFormulario(evento.target)) {
-        mostrarEstado("✅ Cobro corregido. Volvé a buscar para seguir editando.", "ok");
+        mostrarEstado("✅ Pago corregido y guardado.", "ok");
         $("editorCuota").hidden = true;
         $("resultadosBuscar").hidden = true;
     }
@@ -620,7 +630,7 @@ $("btnAnular").addEventListener("click", async () => {
             tipo_form: "cuota_editar", accion: "anular", id, clave,
         }));
         if (resultado && resultado.ok) {
-            mostrarEstado("✅ Cobro anulado. Ya no suma en balances ni en la matriz.", "ok");
+            mostrarEstado("✅ Pago anulado: ya no cuenta en la matriz ni en los balances.", "ok");
             $("editorCuota").hidden = true;
         } else {
             mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
@@ -829,7 +839,7 @@ $("btnAnularMov").addEventListener("click", async () => {
             tipo_form: "movimiento_editar", accion: "anular", id, clave,
         }));
         if (resultado && resultado.ok) {
-            mostrarEstado("✅ Movimiento anulado. Ya no suma en balances ni en reportes.", "ok"); cargarListadoCaja();
+            mostrarEstado("✅ Movimiento anulado: ya no cuenta en los balances.", "ok"); cargarListadoCaja();
             $("editorMovimiento").hidden = true;
         } else {
             mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
@@ -1068,7 +1078,7 @@ $("btnEliminarNovedad").addEventListener("click", async () => {
             tipo_form: "novedad_guardar", accion: "eliminar", id, clave,
         }));
         if (resultado && resultado.ok) {
-            mostrarEstado("✅ Novedad eliminada.", "ok");
+            mostrarEstado("✅ Novedad eliminada del portal.", "ok");
             $("editorNovedad").hidden = true;
             claveNovedadesPanel = "";
             promesaNovedadesPanel = null;
@@ -1114,7 +1124,7 @@ $("formConfig").addEventListener("submit", async (evento) => {
     evento.preventDefault();
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     if (await enviarFormulario(evento.target)) {
-        mostrarEstado("✅ Configuración anual guardada.", "ok");
+        mostrarEstado("✅ Valores guardados para todo el año.", "ok");
     }
 });
 
@@ -1124,7 +1134,7 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
     if (await enviarFormulario(evento.target)) {
         $("movConcepto").value = ""; $("movMonto").value = "";
         $("movComprobante").value = ""; $("movObs").value = "";
-        mostrarEstado("✅ Movimiento guardado. Podés seguir cargando.", "ok"); cargarListadoCaja();
+        mostrarEstado("✅ Movimiento guardado en Caja.", "ok"); cargarListadoCaja();
     }
 });
 
@@ -1230,10 +1240,9 @@ async function cargarLogoPanel() {
     $("cuotaMonto").value = "2000";
     aplicarConceptoCuota();
     sincronizarClaveGlobal();
-    mostrarSeccion(editarIdUrl ? "Editar" : "Cuota");
+    mostrarSeccion(editarIdUrl ? "Editar" : (window.CentroAcceso.estaLogueado() ? "Cuota" : "Inicio"));
     cargarLogoPanel();
     cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
-    sincronizarClaveGlobal();
     const claveGuardada = window.CentroAcceso.leerClave();
     if (claveGuardada && CONFIG.endpoint) {
         const idPendiente = cobroPendienteMatriz;

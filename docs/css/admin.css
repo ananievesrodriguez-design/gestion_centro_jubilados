@@ -14,8 +14,8 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .admin-logo { width: 48px; height: 48px; object-fit: contain; border-radius: 12px; background: #fff; padding: 4px; }
 #brandAdmin { color: #fff; }
 .menu-panel { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
-.menu-btn { min-height: 46px; padding: .5rem .85rem; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.55);
-  background: rgba(255,255,255,.12); color: #fff; font-size: .98rem; font-weight: 800; cursor: pointer;
+.menu-btn { min-height: 52px; padding: .55rem 1rem; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.55);
+  background: rgba(255,255,255,.12); color: #fff; font-size: 1.02rem; font-weight: 800; cursor: pointer;
   text-decoration: none; display: inline-flex; align-items: center; }
 .menu-btn.activa { background: #fff; color: #145b83; border-color: #fff; }
 .tarjeta-clave { background: #fff; border: 1px solid #e4ebef; border-radius: 16px; padding: 1rem; margin-bottom: 1rem; }
@@ -32,7 +32,23 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   border: 2px solid #145b83; background: #fff; color: #145b83; font-size: 1.02rem; font-weight: 800; cursor: pointer; }
 .campo textarea { width: 100%; font-size: 1.05rem; padding: .7rem .8rem; border: 2px solid #ccd8e0;
   border-radius: 12px; background: #fff; color: #17324d; font-family: inherit; }
-.admin-main { max-width: 640px; margin: 0 auto; padding: 1rem; }
+.admin-main { max-width: 720px; margin: 0 auto; padding: 1rem; }
+.inicio-bienvenida h2 { font-size: 1.5rem; margin: .2rem 0 .4rem; }
+.inicio-ayuda { color: #617488; margin: 0 0 1rem; }
+.inicio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+@media (max-width: 520px) { .inicio-grid { grid-template-columns: 1fr; } }
+.inicio-btn { min-height: 96px; border-radius: 18px; border: 2px solid #145b83; background: #fff;
+  color: #123d67; font-size: 1.12rem; font-weight: 800; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding: .9rem; }
+.inicio-btn small { font-weight: 600; color: #617488; font-size: .9rem; }
+.inicio-icono { font-size: 1.9rem; line-height: 1; }
+.inicio-btn:active { background: #edf4f6; }
+.inicio-secundarios { display: grid; gap: .6rem; margin-top: .9rem; }
+.inicio-enlace { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.inicio-ayuda-detalle { margin-top: 1.1rem; background: #fff; border: 1px solid #e4ebef; border-radius: 14px; padding: .9rem 1.1rem; }
+.inicio-ayuda-detalle summary { font-weight: 800; cursor: pointer; }
+.inicio-ayuda-detalle ol { margin: .6rem 0 0; padding-left: 1.3rem; }
+.inicio-ayuda-detalle li { margin-bottom: .45rem; }
 .enlace-reportes { display: flex; align-items: center; justify-content: center; min-height: 54px;
   margin: 0 0 .6rem; border-radius: 14px; background: #fff; border: 2px solid #145b83;
   color: #145b83; font-weight: 800; font-size: 1.08rem; text-decoration: none; }
@@ -42,8 +58,8 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .segmented-btn.activa { background: #145b83; border-color: #145b83; color: #fff; }
 .campo { margin-bottom: .95rem; display: block; }
 .campo label { display: block; font-weight: 700; margin-bottom: .35rem; }
-.campo input, .campo select { width: 100%; min-height: 56px; font-size: 1.1rem;
-  padding: .6rem .8rem; border: 2px solid #ccd8e0; border-radius: 12px; background: #fff; color: #17324d; }
+.campo input, .campo select, .campo textarea { width: 100%; min-height: 58px; font-size: 1.12rem;
+  padding: .65rem .8rem; border: 2px solid #ccd8e0; border-radius: 12px; background: #fff; color: #17324d; font-family: inherit; }
 .campo input:focus, .campo select:focus { outline: 3px solid #e3a72f; outline-offset: 1px; border-color: #145b83; }
 .fila-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .seleccionado { margin: .35rem 0 0; color: #24734f; font-weight: 700; min-height: 1.2em; }

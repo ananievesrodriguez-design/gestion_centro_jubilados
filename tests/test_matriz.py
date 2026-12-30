@@ -25,6 +25,17 @@ class TestMatriz(unittest.TestCase):
         self.assertIn("_matriz(p)", gs)
         self.assertIn("_periodosCubiertos", gs)
 
+    def test_matriz_pagado_lleva_a_editar_el_cobro(self):
+        js = leer("docs/js/matriz.js")
+        self.assertIn("celda-editar", js)
+        self.assertIn("cuotasPorMes", js)
+        self.assertIn("inscripcionCuotaId", js)
+        admin = leer("docs/js/admin.js")
+        self.assertIn("abrirCobroDesdeMatriz", admin)
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("cuotasPorMes: cuotasPorMes", gs)
+        self.assertIn("inscripcionCuotaId: inscripcionCuotaId", gs)
+
     def test_matriz_js_mismo_endpoint_y_genera_pdf(self):
         js_admin = leer("docs/js/admin.js")
         js_matriz = leer("docs/js/matriz.js")

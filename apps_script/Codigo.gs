@@ -1088,7 +1088,7 @@ function _matriz(p) {
     const claveSocio = String(c[3] || "");
     if (!cobrosPorSocio[claveSocio]) cobrosPorSocio[claveSocio] = [];
     cobrosPorSocio[claveSocio].push({
-      periodo: c[4], mes: c[5], anio: c[6], fecha: fecha,
+      id: c[0], periodo: c[4], mes: c[5], anio: c[6], fecha: fecha,
       monto: _round2(c[7]), tipo_concepto: String(c[11] || ""),
       cobrador_id: c[9],
     });
@@ -1106,7 +1106,8 @@ function _matriz(p) {
     const meses = [false, false, false, false, false, false,
                    false, false, false, false, false, false];
     const montos = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    let inscripcion = false, total = 0;
+    const cuotasPorMes = ["", "", "", "", "", "", "", "", "", "", "", ""];
+    let inscripcion = false, inscripcionCuotaId = "", total = 0;
     const cobradores = [];
     const cobros = cobrosPorSocio[String(s[0])] || [];
     cobros.forEach(function (cobro) {
@@ -1115,6 +1116,7 @@ function _matriz(p) {
       const periodoTxt = String(cobro.periodo || "").trim().toLowerCase();
       if (concepto.indexOf("inscrip") >= 0 || periodoTxt.indexOf("inscrip") >= 0) {
         inscripcion = true;
+        inscripcionCuotaId = cobro.id;
       }
       let nombreCobrador = cobradoresPorId[String(cobro.cobrador_id || "")] || "";
       if (!nombreCobrador) nombreCobrador = "Sede Central";
@@ -1131,6 +1133,7 @@ function _matriz(p) {
         if (par[0] === anio) {
           meses[par[1] - 1] = true;
           montos[par[1] - 1] = _round2(montos[par[1] - 1] + importe);
+          cuotasPorMes[par[1] - 1] = cobro.id;
         }
       });
     });
@@ -1141,8 +1144,10 @@ function _matriz(p) {
         .trim().replace(/,$/, ""),
       cobradores: cobradores,
       inscripcion: inscripcion,
+      inscripcionCuotaId: inscripcionCuotaId,
       meses: meses,
       montosPorMes: montos,
+      cuotasPorMes: cuotasPorMes,
       total: total,
     });
   }

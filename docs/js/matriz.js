@@ -43,7 +43,13 @@ function renderizarMatriz(resultado) {
         const meses = (s.meses || []).map((pagado, i) => {
             const monto = (s.montosPorMes || [])[i] || 0;
             if (pagado) {
-                return `<td class="num"><span class="check-pagado">✓${monto ? `<small class="mes-monto">$${Number(monto).toLocaleString("es-AR")}</small>` : ""}</span></td>`;
+                const cuotaId = (s.cuotasPorMes || [])[i];
+                const check = `<span class="check-pagado">✓${monto ? `<small class="mes-monto">$${Number(monto).toLocaleString("es-AR")}</small>` : ""}</span>`;
+                if (cuotaId) {
+                    const hrefEditar = `admin.html?editar=${encodeURIComponent(cuotaId)}&origen=matriz&anio=${resultado.anio}`;
+                    return `<td class="num"><a class="celda-editar" href="${hrefEditar}" title="Modificar o anular este cobro (${esc(s.nombre)})" aria-label="Modificar o anular el pago de ${esc(s.nombre)}">${check}</a></td>`;
+                }
+                return `<td class="num">${check}</td>`;
             }
             const mesParam = `${resultado.anio}-${String(i + 1).padStart(2, "0")}`;
             const hrefCargar = `admin.html?socio=${encodeURIComponent(s.nro_socio)}&mes=${mesParam}&cantidad=1&concepto=cuota_mensual&origen=matriz`;
@@ -54,7 +60,11 @@ function renderizarMatriz(resultado) {
             <td><strong>#${esc(s.nro_socio)}</strong></td>
             <td><strong><a class="nombre-link" href="${hrefSocio}" title="Cargar cuota para este socio">${esc(s.nombre)}</a></strong></td>
             <td>${esc(cobradores)}</td>
-            <td class="num">${s.inscripcion ? '<span class="check-inscripcion">★</span>' : '<span class="guion-pendiente">–</span>'}</td>
+            <td class="num">${s.inscripcion
+                ? (s.inscripcionCuotaId
+                    ? `<a class="celda-editar" href="admin.html?editar=${encodeURIComponent(s.inscripcionCuotaId)}&origen=matriz&anio=${resultado.anio}" title="Modificar o anular la inscripción" aria-label="Modificar o anular la inscripción de ${esc(s.nombre)}"><span class="check-inscripcion">★</span></a>`
+                    : '<span class="check-inscripcion">★</span>')
+                : '<span class="guion-pendiente">–</span>'}</td>
             ${meses}
             <td class="num"><strong>${dinero(s.total)}</strong></td></tr>`;
     }).join("") || `<tr><td colspan="17">No se encontraron socios para mostrar.</td></tr>`;

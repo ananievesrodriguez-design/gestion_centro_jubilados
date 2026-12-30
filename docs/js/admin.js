@@ -38,6 +38,12 @@ async function alCambiarClaveGlobal() {
     const clave = claveGlobal();
     recordarClaveSegunCheck();
     if (!clave) return;
+    if (cobroPendienteMatriz) {
+        const idPendiente = cobroPendienteMatriz;
+        cobroPendienteMatriz = null;
+        abrirCobroDesdeMatriz(idPendiente);
+        return;
+    }
     try { await cargarSociosProtegidos(clave); refrescarBusqueda(); } catch (e) { /* sigue la lista publica */ }
     cargarCobradoresProtegidos(clave).catch(() => {});
     cargarNovedadesPanel(clave).catch(() => {});
@@ -504,7 +510,36 @@ function abrirEditor(cobro) {
         `Corrigiendo: Socio N° ${cobro.nro_socio} — ${cobro.socio_nombre} · ${cobro.periodo} · ${fechaCorta(cobro.fecha)} · $${Number(cobro.monto).toLocaleString("es-AR", {minimumFractionDigits: 2})} (${cobro.estado}). El socio no se puede cambiar desde acá.`;
     $("editorCuota").hidden = false;
     $("resultadosBuscar").hidden = true;
+    $("btnAnular").disabled = String(cobro.estado || "").toUpperCase() === "ANULADO";
     document.querySelector("#formEditar button[type=submit]")?.focus();
+}
+let cobroPendienteMatriz = null;
+async function abrirCobroDesdeMatriz(id) {
+    mostrarSeccion("Editar");
+    const clave = claveGlobal();
+    if (!clave) {
+        cobroPendienteMatriz = String(id);
+        mostrarEstado("Escribí la clave de sede (arriba) para abrir este cobro.", "error");
+        return;
+    }
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            editar_buscar: "1", clave, q: String(id),
+        }));
+        if (!resultado || !resultado.ok) {
+            mostrarEstado(`❌ No se pudo abrir el cobro: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+            return;
+        }
+        const cobro = (resultado.resultados || []).find((c) => String(c.id) === String(id));
+        if (!cobro) {
+            mostrarEstado("Ese cobro ya no existe en la planilla.", "error");
+            return;
+        }
+        abrirEditor(cobro);
+        mostrarEstado(`Editando el cobro de ${cobro.socio_nombre} (${cobro.periodo}). Tocá Guardar corrección o Anular.`, "");
+    } catch (error) {
+        mostrarEstado("No se pudo conectar (¿sin conexión?). Probá de nuevo.", "error");
+    }
 }
 let timerBusquedaEditar = null;
 async function buscarCobros() {
@@ -1023,13 +1058,23 @@ async function cargarLogoPanel() {
             concepto: paramsUrl.get("concepto") || "",
         };
     }
+    const editarIdUrl = paramsUrl.get("editar");
+    const anioMatrizUrl = paramsUrl.get("anio");
+    if (editarIdUrl) {
+        cobroPendienteMatriz = editarIdUrl;
+        const hrefMatriz = `matriz.html${anioMatrizUrl ? `?anio=${anioMatrizUrl}` : ""}`;
+        ["volverMatriz", "volverMatrizEditar"].forEach((id) => {
+            const volver = $(id);
+            if (volver) { volver.href = hrefMatriz; volver.hidden = false; }
+        });
+    }
     $("cuotaFecha").value = hoyISO(); $("movFecha").value = hoyISO();
     $("mesInicio").value = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
     $("cantidadMeses").value = "1";
     $("cuotaMonto").value = "2000";
     aplicarConceptoCuota();
     sincronizarClaveGlobal();
-    mostrarSeccion("Cuota");
+    mostrarSeccion(editarIdUrl ? "Editar" : "Cuota");
     cargarLogoPanel();
     cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
     const claveGuardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";

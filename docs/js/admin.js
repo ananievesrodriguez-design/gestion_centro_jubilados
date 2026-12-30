@@ -1068,6 +1068,10 @@ async function cargarLogoPanel() {
             if (volver) { volver.href = hrefMatriz; volver.hidden = false; }
         });
     }
+    // Abrir el cobro que viene de la matriz apenas haya clave disponible.
+    if (editarIdUrl && claveGlobal()) {
+        abrirCobroDesdeMatriz(editarIdUrl);
+    }
     $("cuotaFecha").value = hoyISO(); $("movFecha").value = hoyISO();
     $("mesInicio").value = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
     $("cantidadMeses").value = "1";
@@ -1079,6 +1083,15 @@ async function cargarLogoPanel() {
     cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
     const claveGuardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";
     if (claveGuardada && CONFIG.endpoint) {
-        alCambiarClaveGlobal();
+        const idPendiente = cobroPendienteMatriz;
+        cobroPendienteMatriz = null;
+        Promise.allSettled([
+            cargarSociosProtegidos(claveGuardada),
+            cargarCobradoresProtegidos(claveGuardada),
+            cargarNovedadesPanel(claveGuardada),
+            cargarConfigPanel(claveGuardada),
+        ]).then(() => {
+            if (idPendiente) abrirCobroDesdeMatriz(idPendiente);
+        });
     }
 })();

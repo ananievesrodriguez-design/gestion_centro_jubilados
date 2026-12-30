@@ -4,8 +4,9 @@
  * Instalacion (una sola vez, con la cuenta duena de la planilla de gestion):
  * 1. Abrir la planilla de gestion (la que tiene socios, cobro_cuotas, etc.).
  * 2. Extension -> Apps Script. Borrar lo que haya y pegar TODO este archivo.
- * 3. En las dos constantes de abajo:
- *      - CLAVE_ADMIN: una clave larga (la misma del celular).
+ * 3. En las tres constantes de abajo:
+ *      - USUARIO_ADMIN: usuario del ingreso (ej.: "admin").
+ *      - CLAVE_ADMIN: contrasena (la misma del celular).
  *      - ID_PLANILLA: el codigo entre "/d/" y "/edit" de tu planilla.
  *        NUNCA versionar la clave real en el repo.
  *    (Con el ID, el script escribe SIEMPRE en esa planilla, aunque el proyecto
@@ -21,6 +22,7 @@
  * Recibe cargas desde docs/admin.html y agrega filas a cobro_cuotas
  * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
+const USUARIO_ADMIN = "admin";
 const CLAVE_ADMIN = "CLAVE";
 const ID_PLANILLA = "";
 
@@ -67,6 +69,9 @@ function doGet(e) {
   if (p.callback && p.config_leer) {
     return _jsonp(p.callback, _configSeguro(p));
   }
+  if (p.callback && p.movimientos_listar) {
+    return _jsonp(p.callback, _listarMovimientosSeguro(p));
+  }
   return ContentService.createTextOutput("Centro de Jubilados - administracion movil OK");
 }
 
@@ -75,12 +80,20 @@ function doPost(e) {
   return _json(_ejecutarSeguro(p));
 }
 
+function _accesoValido(p) {
+  const usuario = String((p && p.usuario) || "").trim().toLowerCase();
+  const clave = String((p && p.clave) || "").trim();
+  // Compatibilidad: las versiones anteriores solo mandaban clave.
+  if (!usuario) return clave === CLAVE_ADMIN;
+  return usuario === String(USUARIO_ADMIN).trim().toLowerCase() && clave === CLAVE_ADMIN;
+}
+
 function _ejecutarSeguro(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) {
-      return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) {
+      return { ok: false, error: "Usuario o clave incorrectos" };
     }
     if (p.tipo_form === "socio_guardar") return _guardarSocio(p);
     if (p.tipo_form === "novedad_guardar") return _guardarNovedad(p);
@@ -342,7 +355,7 @@ function _normalizarTexto(s) {
 
 function _buscarCobrosSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const consulta = _normalizarTexto(p.q);
     const digitos = String(p.q || "").replace(/\D/g, "");
     if (!consulta && !digitos) return { ok: true, resultados: [] };
@@ -472,7 +485,7 @@ function _filaMovimientoPorId(id) {
 
 function _buscarMovimientosSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const consulta = _normalizarTexto(p.q);
     const digitos = String(p.q || "").replace(/\D/g, "");
     if (!consulta && !digitos) return { ok: true, resultados: [] };
@@ -541,6 +554,34 @@ function _editarMovimiento(p) {
   return { ok: true, accion: "editar", id: valores[0], tipo: tipo, monto: monto };
 }
 
+/* ---------------- Listado de Caja (Libro Diario editable) ---------------- */
+function _listarMovimientosSeguro(p) {
+  try {
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
+    const limite = Math.min(500, Math.max(10, Number(p.limite) || 100));
+    const resultados = [];
+    const filas = _hoja("movimientos_caja").getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      const m = filas[i];
+      if (String(m[9] || "").trim() !== "") continue; // espejo de cuota: vive en cobro_cuotas
+      const fecha = _aFecha(m[1]);
+      resultados.push({
+        id: m[0], fecha: fecha ? _iso(fecha) : "", tipo: String(m[2] || ""),
+        categoria: String(m[3] || ""), concepto: String(m[4] || ""),
+        monto: _round2(m[5]), comprobante: String(m[6] || ""),
+        interviene: String(m[7] || ""), metodo: String(m[8] || "Efectivo"),
+        observaciones: String(m[10] || ""),
+      });
+    }
+    resultados.sort(function (a, b) {
+      return (a.fecha < b.fecha ? 1 : -1) || (Number(b.id) - Number(a.id));
+    });
+    return { ok: true, resultados: resultados.slice(0, limite), total: resultados.length };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
 /* ---------------- Panel: socios (ABM), novedades y configuración ----------------
    Socios: columnas id, nro_socio, apellido, nombre, dni, fecha_nacimiento,
            telefono, email, direccion, fecha_ingreso, estado, observaciones,
@@ -575,7 +616,7 @@ function _tieneHistorialSocio(socioId) {
 
 function _buscarSociosSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const consulta = _normalizarTexto(p.q);
     const digitos = String(p.q || "").replace(/\D/g, "");
     if (!consulta && !digitos) return { ok: true, resultados: [] };
@@ -677,7 +718,7 @@ function _guardarSocio(p) {
 
 function _buscarNovedadesSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const resultados = [];
     const filas = _hoja("novedades").getDataRange().getValues();
     for (let i = 1; i < filas.length; i++) {
@@ -741,7 +782,7 @@ function _guardarNovedad(p) {
 
 function _configSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const planilla = _planilla();
     const filas = _hoja("configuracion_cuotas").getDataRange().getValues();
     const valores = (filas.length > 1 && filas[1].length >= 5) ? filas[1] : [1, 2000, 1500, 2000, 2000];
@@ -812,7 +853,7 @@ const MESES_ES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
 
 function _reporteSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     return _reporte(p);
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -1022,7 +1063,7 @@ function _reporte(p) {
    Replica routes/socios.py:_obtener_matriz_cuotas + _periodos_cubiertos. */
 function _matrizSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     return _matriz(p);
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -1163,7 +1204,7 @@ function _matriz(p) {
 /* ---------------- Lista de socios para el buscador de carga (protegida) ---------------- */
 function _sociosListaSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const filas = _hoja("socios").getDataRange().getValues();
     const socios = [];
     for (let i = 1; i < filas.length; i++) {
@@ -1186,7 +1227,7 @@ function _sociosListaSeguro(p) {
 /* ---------------- Cobradores para el desplegable "Interviene" (protegido) ---------------- */
 function _cobradoresSeguro(p) {
   try {
-    if (!p.clave || p.clave !== CLAVE_ADMIN) return { ok: false, error: "Clave incorrecta" };
+    if (!_accesoValido(p)) return { ok: false, error: "Usuario o clave incorrectos" };
     const filas = _hoja("cobradores").getDataRange().getValues();
     const cobradores = [];
     for (let i = 1; i < filas.length; i++) {

@@ -3,7 +3,7 @@
 "use strict";
 const CONFIG = {
     endpoint: "https://script.google.com/macros/s/AKfycbzfU_BxUU7tgeovBkrq23Iy5Ue4DlDUQv9TfSUrFQaTbNr08X5S_AGiQc-9ZLdRgJcx/exec",
-    claveRecordarKey: "centroAdminClave",
+    // credenciales en window.CentroAcceso (js/acceso.js)
 };
 const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const $ = (id) => document.getElementById(id);
@@ -175,16 +175,18 @@ function descargarPdf() {
 /* ---------- Inicio y eventos ---------- */
 $("formMatriz").addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    const clave = $("clave").value.trim();
-    if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
-    localStorage.setItem(CONFIG.claveRecordarKey, clave);
+    const cred = window.CentroAcceso.leerDeCampos(["usuario", "clave"]);
+    if (!cred.usuario || !cred.clave) { mostrarEstado("Escribí usuario y contraseña (arriba, una sola vez).", "error"); return; }
+    window.CentroAcceso.guardar(cred.usuario, cred.clave, cred.recordar);
+    const clave = cred.clave;
+    const usuario = cred.usuario;
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     const boton = $("btnVer");
     boton.disabled = true;
     mostrarEstado("Buscando cuotas…", "");
     try {
         const params = new URLSearchParams({
-            matriz: "1", clave, anio: $("anio").value,
+            matriz: "1", clave, usuario, anio: $("anio").value,
         });
         const resultado = await pedirJsonp(params);
         if (resultado && resultado.ok) {
@@ -211,5 +213,8 @@ $("anioSiguiente").addEventListener("click", () => {
     const anioParam = new URLSearchParams(location.search).get("anio");
     $("anio").value = anioParam && /^\d{4}$/.test(anioParam)
         ? anioParam : String(new Date().getFullYear());
-    $("clave").value = localStorage.getItem(CONFIG.claveRecordarKey) || "";
+    window.CentroAcceso.sincronizar(["usuario", "clave"]);
+    if (window.CentroAcceso.estaLogueado()) {
+        $("formMatriz").requestSubmit();
+    }
 })();

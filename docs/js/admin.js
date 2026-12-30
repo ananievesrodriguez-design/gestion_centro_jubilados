@@ -5,34 +5,32 @@
 "use strict";
 const CONFIG = {
     endpoint: "https://script.google.com/macros/s/AKfycbzfU_BxUU7tgeovBkrq23Iy5Ue4DlDUQv9TfSUrFQaTbNr08X5S_AGiQc-9ZLdRgJcx/exec", // URL de implementacion de Apps Script v2 (protegida por CLAVE_ADMIN en el Sheet)
-    claveRecordarKey: "centroAdminClave",
+    // credenciales en window.CentroAcceso (js/acceso.js)
 };
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
                "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const hoyISO = () => {
     const f = new Date();
     return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
 };
 
-/* Clave global del panel (#claveGlobal): una sola para todo el panel. */
+/* Ingreso unico del panel (#usuarioGlobal + #claveGlobal): ver js/acceso.js. */
 function claveGlobal() {
     return $("claveGlobal")?.value.trim() || "";
 }
+function usuarioGlobal() {
+    return $("usuarioGlobal")?.value.trim() || "";
+}
 function recordarClaveSegunCheck() {
-    const clave = claveGlobal();
-    if (clave && $("claveRecordarGlobal")?.checked) {
-        localStorage.setItem(CONFIG.claveRecordarKey, clave);
-    } else {
-        localStorage.removeItem(CONFIG.claveRecordarKey);
-    }
+    window.CentroAcceso.guardar(
+        usuarioGlobal(), claveGlobal(),
+        !!$("claveRecordarGlobal")?.checked);
 }
 function sincronizarClaveGlobal() {
-    const guardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";
-    if (guardada && $("claveGlobal")) {
-        $("claveGlobal").value = guardada;
-        $("claveRecordarGlobal").checked = true;
-    }
+    window.CentroAcceso.sincronizar(["usuarioGlobal", "claveGlobal"]);
 }
 async function alCambiarClaveGlobal() {
     const clave = claveGlobal();
@@ -75,9 +73,12 @@ function mostrarSeccion(nombre) {
             boton.setAttribute("aria-selected", String(seccion === nombre));
         }
     });
-    // La corrección de movimientos vive dentro de la sección Caja
+    // La corrección y el listado viven dentro de la sección Caja
     const corregirMov = $("formEditarMovimiento");
     if (corregirMov) corregirMov.hidden = nombre !== "Movimiento";
+    const panelCaja = $("panelCaja");
+    if (panelCaja) panelCaja.hidden = nombre !== "Movimiento";
+    if (nombre === "Movimiento") cargarListadoCaja();
     if (nombre === "Editar") $("buscarCobro").focus();
     if (nombre === "Socios") $("buscarSocioPanel")?.focus();
     if (nombre === "Novedades") cargarNovedadesPanel(claveGlobal()).catch(() => {});
@@ -444,6 +445,7 @@ function pedirJsonpParams(params) {
 function enviarPorJsonp(form, clave) {
     const params = new URLSearchParams(new FormData(form));
     params.set("clave", clave);
+    params.set("usuario", usuarioGlobal());
     return pedirJsonpParams(params);
 }
 async function enviarFormulario(form) {
@@ -553,7 +555,7 @@ async function buscarCobros() {
     const clave = claveGlobal();
     if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
     if (!clave) {
-        caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede para buscar.</button>`;
+        caja.innerHTML = `<button type="button" disabled>Escribí usuario y contraseña (arriba) para buscar.</button>`;
         caja.hidden = false;
         return;
     }
@@ -637,6 +639,95 @@ function fijarTipoMovEditado(tipo) {
 }
 $("editTabIngreso").addEventListener("click", () => fijarTipoMovEditado("Ingreso"));
 $("editTabEgreso").addEventListener("click", () => fijarTipoMovEditado("Egreso"));
+/* ---------- Listado de Caja (Libro Diario con acciones) ---------- */
+let listadoCajaCache = [];
+async function cargarListadoCaja() {
+    const cuerpo = $("tablaCajaMovimientos");
+    if (!cuerpo) return;
+    sincronizarClaveGlobal();
+    const clave = claveGlobal();
+    if (!clave) {
+        cuerpo.innerHTML = `<tr><td colspan="6">Escribí usuario y contraseña arriba para ver los movimientos.</td></tr>`;
+        return;
+    }
+    cuerpo.innerHTML = `<tr><td colspan="6">Cargando movimientos…</td></tr>`;
+    try {
+        const params = window.CentroAcceso.aplicarA(new URLSearchParams({
+            movimientos_listar: "1", limite: "100",
+        }));
+        const resultado = await pedirJsonpParams(params);
+        if (!resultado || !resultado.ok) {
+            mostrarEstado(`❌ No se pudo cargar Caja: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+            cuerpo.innerHTML = `<tr><td colspan="6">No se pudieron cargar los movimientos.</td></tr>`;
+            return;
+        }
+        listadoCajaCache = resultado.resultados || [];
+        renderizarListadoCaja();
+        $("cajaTotalTexto").textContent =
+            `Mostrando ${listadoCajaCache.length} de ${resultado.total} movimientos (más recientes primero).`;
+    } catch (error) {
+        mostrarEstado("No se pudo conectar (¿sin conexión?). Probá de nuevo.", "error");
+        cuerpo.innerHTML = `<tr><td colspan="6">Sin conexión.</td></tr>`;
+    }
+}
+function renderizarListadoCaja() {
+    const cuerpo = $("tablaCajaMovimientos");
+    if (!listadoCajaCache.length) {
+        cuerpo.innerHTML = `<tr><td colspan="6">Todavía no hay movimientos cargados.</td></tr>`;
+        return;
+    }
+    cuerpo.innerHTML = listadoCajaCache.map((mov) => {
+        const anulado = String(mov.tipo || "").toLowerCase() === "anulado";
+        const claseBadge = anulado ? "anulado" : (mov.tipo === "Ingreso" ? "ingreso" : "egreso");
+        const dinero = (n) => "$" + Number(n || 0).toLocaleString("es-AR", {minimumFractionDigits: 2});
+        return `<tr class="${anulado ? "anulado" : ""}">
+            <td>${esc(fechaCorta(mov.fecha))}</td>
+            <td><span class="badge-tipo ${claseBadge}">${esc(mov.tipo)}</span></td>
+            <td><strong>${esc(mov.concepto)}</strong><br><small>${esc(mov.categoria)}${mov.comprobante ? " · " + esc(mov.comprobante) : ""}</small></td>
+            <td class="num">${mov.tipo === "Ingreso" ? dinero(mov.monto) : "-"}</td>
+            <td class="num">${mov.tipo === "Egreso" ? dinero(mov.monto) : "-"}</td>
+            <td>
+                <button type="button" class="btn-fila" data-accion="editar" data-id="${mov.id}" ${anulado ? "disabled" : ""}>✏️ Modificar</button>
+                <button type="button" class="btn-fila peligro" data-accion="anular" data-id="${mov.id}" ${anulado ? "disabled" : ""}>🚫 Anular</button>
+            </td></tr>`;
+    }).join("");
+}
+$("tablaCajaMovimientos").addEventListener("click", async (evento) => {
+    const boton = evento.target.closest("button[data-accion]");
+    if (!boton || boton.disabled) return;
+    const mov = listadoCajaCache.find((m) => String(m.id) === boton.dataset.id);
+    if (!mov) return;
+    if (boton.dataset.accion === "editar") {
+        abrirEditorMovimiento(mov);
+        $("editorMovimiento").scrollIntoView({behavior: "smooth", block: "start"});
+    } else if (boton.dataset.accion === "anular") {
+        await anularMovimientoDesdeListado(mov);
+    }
+});
+$("btnAgregarMov").addEventListener("click", () => {
+    $("formMovimiento").scrollIntoView({behavior: "smooth", block: "start"});
+    $("movConcepto").focus();
+});
+async function anularMovimientoDesdeListado(mov) {
+    if (!window.confirm(`¿Anular este movimiento?\n\n${mov.tipo} · ${fechaCorta(mov.fecha)} · ${mov.concepto} · $${Number(mov.monto).toLocaleString("es-AR", {minimumFractionDigits: 2})}\n\nQueda como “Anulado” y deja de sumar en balances y reportes.`)) return;
+    const clave = claveGlobal();
+    if (!clave) { mostrarEstado("Escribí usuario y contraseña (arriba).", "error"); return; }
+    try {
+        const params = window.CentroAcceso.aplicarA(new URLSearchParams({
+            tipo_form: "movimiento_editar", accion: "anular", id: String(mov.id),
+        }));
+        const resultado = await pedirJsonpParams(params);
+        if (resultado && resultado.ok) {
+            mostrarEstado("✅ Movimiento anulado.", "ok");
+            cargarListadoCaja();
+        } else {
+            mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+        }
+    } catch (error) {
+        mostrarEstado("No se pudo enviar (¿sin conexión?). Probá de nuevo.", "error");
+    }
+}
+
 function abrirEditorMovimiento(mov) {
     $("editarMovId").value = String(mov.id);
     fijarTipoMovEditado(mov.tipo === "Ingreso" ? "Ingreso" : "Egreso");
@@ -668,7 +759,7 @@ async function buscarMovimientosEditables() {
     const clave = claveGlobal();
     if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
     if (!clave) {
-        caja.innerHTML = `<button type="button" disabled>Escribí la clave de sede para buscar.</button>`;
+        caja.innerHTML = `<button type="button" disabled>Escribí usuario y contraseña (arriba) para buscar.</button>`;
         caja.hidden = false;
         return;
     }
@@ -714,7 +805,7 @@ $("formEditarMovimiento").addEventListener("submit", async (evento) => {
     evento.preventDefault();
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     if (await enviarFormulario(evento.target)) {
-        mostrarEstado("✅ Movimiento corregido. Volvé a buscar para seguir editando.", "ok");
+        mostrarEstado("✅ Movimiento corregido.", "ok"); cargarListadoCaja();
         $("editorMovimiento").hidden = true;
         $("resultadosMovimientos").hidden = true;
     }
@@ -733,7 +824,7 @@ $("btnAnularMov").addEventListener("click", async () => {
             tipo_form: "movimiento_editar", accion: "anular", id, clave,
         }));
         if (resultado && resultado.ok) {
-            mostrarEstado("✅ Movimiento anulado. Ya no suma en balances ni en reportes.", "ok");
+            mostrarEstado("✅ Movimiento anulado. Ya no suma en balances ni en reportes.", "ok"); cargarListadoCaja();
             $("editorMovimiento").hidden = true;
         } else {
             mostrarEstado(`❌ No se pudo anular: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
@@ -848,7 +939,7 @@ $("btnBajarSocio").addEventListener("click", async () => {
     const info = $("editorSocioInfo").textContent;
     if (!window.confirm(`¿Dar de baja a este socio?\n\n${info}\n\nSi tiene cobros cargados, queda como Baja y conserva su historial. Si no tiene movimientos, se elimina la fila.`)) return;
     const clave = claveGlobal();
-    if (!clave) { mostrarEstado("Escribí la clave de sede (arriba).", "error"); return; }
+    if (!clave) { mostrarEstado("Escribí usuario y contraseña (arriba).", "error"); return; }
     const boton = $("btnBajarSocio");
     boton.disabled = true;
     try {
@@ -964,7 +1055,7 @@ $("btnEliminarNovedad").addEventListener("click", async () => {
     if (!id) return;
     if (!window.confirm("¿Eliminar esta novedad del portal? Esta acción no se puede deshacer.")) return;
     const clave = claveGlobal();
-    if (!clave) { mostrarEstado("Escribí la clave de sede (arriba).", "error"); return; }
+    if (!clave) { mostrarEstado("Escribí usuario y contraseña (arriba).", "error"); return; }
     const boton = $("btnEliminarNovedad");
     boton.disabled = true;
     try {
@@ -1028,7 +1119,7 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
     if (await enviarFormulario(evento.target)) {
         $("movConcepto").value = ""; $("movMonto").value = "";
         $("movComprobante").value = ""; $("movObs").value = "";
-        mostrarEstado("✅ Movimiento guardado. Podés seguir cargando.", "ok");
+        mostrarEstado("✅ Movimiento guardado. Podés seguir cargando.", "ok"); cargarListadoCaja();
     }
 });
 
@@ -1137,7 +1228,8 @@ async function cargarLogoPanel() {
     mostrarSeccion(editarIdUrl ? "Editar" : "Cuota");
     cargarLogoPanel();
     cargarSocios().then(() => aplicarSeleccionPendiente()).catch(() => {});
-    const claveGuardada = localStorage.getItem(CONFIG.claveRecordarKey) || "";
+    sincronizarClaveGlobal();
+    const claveGuardada = window.CentroAcceso.leerClave();
     if (claveGuardada && CONFIG.endpoint) {
         const idPendiente = cobroPendienteMatriz;
         cobroPendienteMatriz = null;

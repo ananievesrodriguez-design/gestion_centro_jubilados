@@ -72,6 +72,26 @@ class TestAdminCelular(unittest.TestCase):
         self.assertIn("_guardarNovedad", gs)
         self.assertIn("_guardarConfig", gs)
 
+    def test_ingreso_unico_usuario_y_clave(self):
+        self.assertTrue(os.path.isfile(os.path.join(RAIZ, "docs/js/acceso.js")))
+        for pagina in ("docs/admin.html", "docs/matriz.html", "docs/reportes.html"):
+            html = leer(pagina)
+            self.assertIn("usuario", html)
+            self.assertIn("acceso.js", html)
+        self.assertIn("CentroAcceso", leer("docs/js/acceso.js"))
+        gs = leer("apps_script/Codigo.gs")
+        self.assertIn("USUARIO_ADMIN", gs)
+        self.assertIn("_accesoValido", gs)
+
+    def test_listado_caja_con_botones(self):
+        html = leer("docs/admin.html")
+        self.assertIn('id="tablaCajaMovimientos"', html)
+        self.assertIn("btnAgregarMov", html)
+        js = leer("docs/js/admin.js")
+        self.assertIn("cargarListadoCaja", js)
+        self.assertIn("movimientos_listar", js)
+        self.assertIn("_listarMovimientosSeguro", leer("apps_script/Codigo.gs"))
+
     def test_interviene_es_desplegable_de_cobradores(self):
         html = leer("docs/admin.html")
         self.assertIn('<select id="movInterviene" name="interviene">', html)

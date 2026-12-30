@@ -20,9 +20,13 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .menu-btn.activa { background: #fff; color: #145b83; border-color: #fff; }
 .tarjeta-clave { background: #fff; border: 1px solid #e4ebef; border-radius: 16px; padding: 1rem; margin-bottom: 1rem; }
 .tarjeta-clave label { font-weight: 800; display: block; margin-bottom: .5rem; }
-.fila-clave { display: flex; align-items: center; gap: .8rem; }
-.fila-clave input[type="password"] { flex: 1; min-height: 56px; font-size: 1.1rem; padding: .6rem .8rem;
+.fila-clave { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }
+.fila-clave .campo-inline { flex: 1 1 180px; }
+.fila-clave .campo-inline label { margin-bottom: .3rem; }
+.fila-clave input[type="password"], .fila-clave input[type="text"] {
+  width: 100%; min-height: 56px; font-size: 1.1rem; padding: .6rem .8rem;
   border: 2px solid #ccd8e0; border-radius: 12px; }
+.fila-clave .check-clave { padding-bottom: .7rem; }
 .fila-clave input:focus { outline: 3px solid #e3a72f; outline-offset: 1px; border-color: #145b83; }
 .btn-secundario-panel { width: 100%; min-height: 54px; margin-top: .6rem; border-radius: 14px;
   border: 2px solid #145b83; background: #fff; color: #145b83; font-size: 1.02rem; font-weight: 800; cursor: pointer; }
@@ -71,3 +75,20 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .ayuda { margin-top: 1.6rem; background: #fff; border: 1px solid #e4ebef; border-radius: 14px; padding: .9rem 1.1rem; }
 .ayuda summary { font-weight: 800; cursor: pointer; }
 .ayuda code { background: #edf4f6; padding: .1rem .35rem; border-radius: 6px; }
+.caja-encabezado { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .5rem; }
+.btn-agregar { min-height: 52px; padding: .5rem 1.1rem; border: 0; border-radius: 14px;
+  background: #145b83; color: #fff; font-size: 1.05rem; font-weight: 800; cursor: pointer; }
+.tabla-caja-wrap { overflow-x: auto; background: #fff; border: 1px solid #e4ebef; border-radius: 14px; margin-top: .6rem; }
+.tabla-caja { border-collapse: collapse; width: 100%; min-width: 560px; font-size: .95rem; }
+.tabla-caja th, .tabla-caja td { padding: .55rem .7rem; border-bottom: 1px solid #e7edf1; text-align: left; vertical-align: top; }
+.tabla-caja thead th { background: #f1f5f7; color: #51677a; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+.tabla-caja .num { text-align: right; white-space: nowrap; }
+.tabla-caja tr.anulado td { color: #9aa7b4; text-decoration: line-through; }
+.badge-tipo { border-radius: 999px; padding: .1rem .55rem; font-size: .78rem; font-weight: 800; white-space: nowrap; }
+.badge-tipo.ingreso { background: #e3f2e9; color: #1e6b47; }
+.badge-tipo.egreso { background: #fbe7e4; color: #b3261e; }
+.badge-tipo.anulado { background: #eef1f4; color: #617488; }
+.btn-fila { min-height: 44px; padding: .35rem .8rem; margin: .1rem .15rem .1rem 0; border-radius: 10px;
+  border: 1.5px solid #145b83; background: #fff; color: #145b83; font-weight: 800; cursor: pointer; }
+.btn-fila.peligro { border-color: #b3261e; color: #b3261e; }
+.btn-fila:disabled { opacity: .4; }

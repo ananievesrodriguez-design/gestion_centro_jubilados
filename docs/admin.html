@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Administración — Centro de Jubilados El Alto</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/admin.css?v=7">
+    <link rel="stylesheet" href="css/admin.css?v=8">
 </head>
 <body>
 <header class="admin-topbar">
@@ -31,13 +31,19 @@
 <main class="admin-main">
     <div id="avisoConfig" class="alert alert-warning" role="alert"></div>
 
-    <section class="tarjeta-clave" aria-label="Clave de sede">
-        <label for="claveGlobal">🔑 Clave de sede (una sola para todo el panel)</label>
+    <section class="tarjeta-clave" aria-label="Ingreso a la administración">
         <div class="fila-clave">
-            <input type="password" id="claveGlobal" autocomplete="current-password" placeholder="Escribí la clave una vez…">
-            <label class="check-clave"><input type="checkbox" id="claveRecordarGlobal"> Recordar</label>
+            <div class="campo-inline">
+                <label for="usuarioGlobal">Usuario</label>
+                <input type="text" id="usuarioGlobal" autocomplete="username" placeholder="admin">
+            </div>
+            <div class="campo-inline">
+                <label for="claveGlobal">Contraseña</label>
+                <input type="password" id="claveGlobal" autocomplete="current-password" placeholder="Escribí la clave una vez…">
+            </div>
+            <label class="check-clave"><input type="checkbox" id="claveRecordarGlobal"> Recordar en este celular</label>
         </div>
-        <p class="texto-ayuda">Se pide una sola vez. Al recordarla, la página trae sola la lista de socios y cobradores.</p>
+        <p class="texto-ayuda">Un solo ingreso para todo el panel (también sirve en Matriz y Reportes). Al recordar, las listas se cargan solas.</p>
     </section>
 
     <!-- ============ CUOTA ============ -->
@@ -109,6 +115,20 @@
     </form>
 
     <!-- ============ INGRESO / EGRESO ============ -->
+    <section id="panelCaja" hidden>
+        <div class="caja-encabezado">
+            <h2 class="titulo-edicion" style="margin:0">🧾 Movimientos de Caja</h2>
+            <button type="button" class="btn-agregar" id="btnAgregarMov">＋ Agregar</button>
+        </div>
+        <p class="texto-ayuda">Libro diario: tocá ✏️ para modificar o 🚫 para anular cada movimiento.</p>
+        <div class="tabla-caja-wrap"><table class="tabla-caja">
+            <thead><tr>
+                <th>Fecha</th><th>Tipo</th><th>Concepto</th><th class="num">Ingreso</th><th class="num">Egreso</th><th>Acciones</th>
+            </tr></thead>
+            <tbody id="tablaCajaMovimientos"></tbody>
+        </table></div>
+        <p class="texto-ayuda" id="cajaTotalTexto"></p>
+    </section>
     <form id="formMovimiento" novalidate hidden>
         <input type="hidden" name="tipo_form" value="movimiento">
         <div class="segmented" role="tablist" aria-label="Tipo de movimiento">
@@ -439,6 +459,7 @@
     </details>
 </main>
 
-<script src="js/admin.js?v=15"></script>
+<script src="js/acceso.js?v=1"></script>
+<script src="js/admin.js?v=16"></script>
 </body>
 </html>

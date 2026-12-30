@@ -151,6 +151,18 @@ función `_reporte` de `apps_script/Codigo.gs` (conservando `CLAVE_ADMIN` e
 `ID_PLANILLA` ya configurados) e implementar una **nueva versión** de la
 misma implementación (la URL `/exec` no cambia).
 
+El **ingreso es único** para todo el panel (`docs/js/acceso.js`): usuario
+(`USUARIO_ADMIN` en Apps Script) + contraseña (`CLAVE_ADMIN`), recordado solo
+en el celular de sede. La misma credencial sirve en Administración, Matriz y
+Reportes; si está recordada, cada página carga sola.
+
+En la solapa **Caja** hay además el listado de movimientos de caja (formato
+Libro Diario) con botones **＋ Agregar / ✏️ Modificar / 🚫 Anular** por fila;
+modificar y anular reutilizan el editor de movimientos ya existente.
+Anular pone el tipo en `Anulado` (queda en el historial, no suma en
+balances ni reportes). Las filas espejo de cuota no aparecen en el listado:
+se editan desde Editar cuota / Matriz.
+
 La **matriz anual de cuotas** (como la de Render) está en `docs/matriz.html`,
 con enlace desde `admin.html`: tabla por socio con ✓/– por mes, inscripción y
 total, y botón **Descargar PDF** (A4 horizontal generado en el navegador).

@@ -3,7 +3,7 @@
 "use strict";
 const CONFIG = {
     endpoint: "https://script.google.com/macros/s/AKfycbzfU_BxUU7tgeovBkrq23Iy5Ue4DlDUQv9TfSUrFQaTbNr08X5S_AGiQc-9ZLdRgJcx/exec",
-    claveRecordarKey: "centroAdminClave", // misma clave recordada en admin.html
+    // credenciales en window.CentroAcceso (js/acceso.js)
 };
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => (
@@ -113,9 +113,11 @@ function renderizar(r) {
 
 $("formReporte").addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    const clave = $("clave").value.trim();
-    if (!clave) { mostrarEstado("Escribí la clave de sede.", "error"); return; }
-    localStorage.setItem(CONFIG.claveRecordarKey, clave);
+    const cred = window.CentroAcceso.leerDeCampos(["usuario", "clave"]);
+    if (!cred.usuario || !cred.clave) { mostrarEstado("Escribí usuario y contraseña (arriba, una sola vez).", "error"); return; }
+    window.CentroAcceso.guardar(cred.usuario, cred.clave, cred.recordar);
+    const clave = cred.clave;
+    const usuario = cred.usuario;
     if (!evento.target.checkValidity()) { evento.target.reportValidity(); return; }
     const boton = $("btnVer");
     boton.disabled = true;
@@ -123,7 +125,7 @@ $("formReporte").addEventListener("submit", async (evento) => {
     $("resultados").hidden = true;
     try {
         const params = new URLSearchParams({
-            reporte: "1", clave,
+            reporte: "1", clave, usuario,
             desde: $("desde").value, hasta: $("hasta").value,
         });
         const resultado = await pedirJsonp(params);
@@ -144,5 +146,8 @@ $("btnImprimir").addEventListener("click", () => window.print());
     const ahora = new Date();
     $("desde").value = `${ahora.getFullYear()}-01-01`;
     $("hasta").value = hoyISO();
-    $("clave").value = localStorage.getItem(CONFIG.claveRecordarKey) || "";
+    window.CentroAcceso.sincronizar(["usuario", "clave"]);
+    if (window.CentroAcceso.estaLogueado()) {
+        $("formReporte").requestSubmit();
+    }
 })();

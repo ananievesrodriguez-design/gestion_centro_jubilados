@@ -5,9 +5,9 @@
  * 1. Abrir la planilla de gestion (la que tiene socios, cobro_cuotas, etc.).
  * 2. Extension -> Apps Script. Borrar lo que haya y pegar TODO este archivo.
  * 3. En las dos constantes de abajo:
- *      - CLAVE_ADMIN: una clave larga (la misma que se escribe en el celular).
- *      - ID_PLANILLA: el codigo entre "/d/" y "/edit" en la URL de la planilla
- *        de gestion. Ej.: docs.google.com/spreadsheets/d/ESTE-CODIGO/edit
+ *      - CLAVE_ADMIN: una clave larga (la misma del celular).
+ *      - ID_PLANILLA: el codigo entre "/d/" y "/edit" de tu planilla.
+ *        NUNCA versionar la clave real en el repo.
  *    (Con el ID, el script escribe SIEMPRE en esa planilla, aunque el proyecto
  *     se haya creado desde otra hoja vacia.)
  * 4. Implementar -> Administrar implementaciones -> Nueva implementacion ->
@@ -22,7 +22,7 @@
  * (con su Ingreso asociado en caja) y a movimientos_caja.
  */
 const CLAVE_ADMIN = "CLAVE";
-const ID_PLANILLA = ""; // Pegar el ID de tu planilla de gestion (entre /d/ y /edit). NUNCA versionar la clave real en el repo.
+const ID_PLANILLA = "";
 
 function doGet(e) {
   const p = (e && e.parameter) || {};

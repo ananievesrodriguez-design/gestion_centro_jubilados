@@ -49,7 +49,11 @@ function renderizarMatriz(resultado) {
                     const hrefEditar = `admin.html?editar=${encodeURIComponent(cuotaId)}&origen=matriz&anio=${resultado.anio}`;
                     return `<td class="num"><a class="celda-editar" href="${hrefEditar}" title="Modificar o anular este cobro (${esc(s.nombre)})" aria-label="Modificar o anular el pago de ${esc(s.nombre)}">${check}</a></td>`;
                 }
-                return `<td class="num">${check}</td>`;
+                // Respaldo si el servidor todavia no devuelve el ID:
+                // enlaza al editor buscando por socio y mes.
+                const mesParamFb = `${resultado.anio}-${String(i + 1).padStart(2, "0")}`;
+                const hrefFb = `admin.html?socio=${encodeURIComponent(s.nro_socio)}&mes=${mesParamFb}&editarMes=1&origen=matriz&anio=${resultado.anio}`;
+                return `<td class="num"><a class="celda-editar" href="${hrefFb}" title="Modificar o anular este cobro (${esc(s.nombre)})" aria-label="Modificar o anular el pago de ${esc(s.nombre)}">${check}</a></td>`;
             }
             const mesParam = `${resultado.anio}-${String(i + 1).padStart(2, "0")}`;
             const hrefCargar = `admin.html?socio=${encodeURIComponent(s.nro_socio)}&mes=${mesParam}&cantidad=1&concepto=cuota_mensual&origen=matriz`;

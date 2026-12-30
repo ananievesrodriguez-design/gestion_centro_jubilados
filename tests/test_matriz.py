@@ -36,6 +36,12 @@ class TestMatriz(unittest.TestCase):
         self.assertIn("cuotasPorMes: cuotasPorMes", gs)
         self.assertIn("inscripcionCuotaId: inscripcionCuotaId", gs)
 
+    def test_matriz_pagado_siempre_tocable(self):
+        js = leer("docs/js/matriz.js")
+        self.assertIn("editarMes=1", js)  # respaldo si el servidor aun no manda el ID
+        admin = leer("docs/js/admin.js")
+        self.assertIn("abrirCobroDeMatrizPorSocioMes", admin)
+
     def test_matriz_js_mismo_endpoint_y_genera_pdf(self):
         js_admin = leer("docs/js/admin.js")
         js_matriz = leer("docs/js/matriz.js")

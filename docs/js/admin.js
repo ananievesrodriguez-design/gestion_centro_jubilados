@@ -41,7 +41,13 @@ async function alCambiarClaveGlobal() {
     if (cobroPendienteMatriz) {
         const idPendiente = cobroPendienteMatriz;
         cobroPendienteMatriz = null;
+        if (String(idPendiente).startsWith("socio:")) {
+            const [nroSocio, mesAnio] = String(idPendiente).slice("socio:".length).split("|");
+            abrirCobroDeMatrizPorSocioMes(nroSocio, mesAnio);
+            return;
+        }
         abrirCobroDesdeMatriz(idPendiente);
+        return;
     }
     try { await cargarSociosProtegidos(clave); refrescarBusqueda(); } catch (e) { /* sigue la lista publica */ }
     cargarCobradoresProtegidos(clave).catch(() => {});
@@ -1026,6 +1032,41 @@ $("formMovimiento").addEventListener("submit", async (evento) => {
     }
 });
 
+/* ---------- Abrir un cobro desde la matriz ----------
+   Con ?editar=ID abre ese cobro directo. Con ?editarMes=1 (respaldo si el
+   servidor aun no devuelve el ID) busca el cobro del socio para ese mes. */
+async function abrirCobroDeMatrizPorSocioMes(nroSocio, mesAnio) {
+    mostrarSeccion("Editar");
+    const clave = claveGlobal();
+    if (!clave) {
+        mostrarEstado("Escribí la clave de sede (arriba) para abrir este cobro.", "error");
+        return;
+    }
+    try {
+        const resultado = await pedirJsonpParams(new URLSearchParams({
+            editar_buscar: "1", clave, q: String(nroSocio),
+        }));
+        if (!resultado || !resultado.ok) {
+            mostrarEstado(`❌ No se pudo abrir el cobro: ${(resultado && resultado.error) || "sin respuesta del conector"}.`, "error");
+            return;
+        }
+        const m = String(mesAnio || "").match(/^(\d{4})-(\d{2})$/);
+        const mesBuscado = m ? Number(m[2]) : null;
+        const anioBuscado = m ? Number(m[1]) : null;
+        const cobro = (resultado.resultados || []).find((c) =>
+            String(c.nro_socio) === String(nroSocio) &&
+            Number(c.mes) === mesBuscado && Number(c.anio) === anioBuscado);
+        if (!cobro) {
+            mostrarEstado("No encontré el cobro de ese mes para este socio. Buscalo en Editar cuota.", "error");
+            return;
+        }
+        abrirEditor(cobro);
+        mostrarEstado(`Editando el cobro de ${cobro.socio_nombre} (${cobro.periodo}). Tocá Guardar corrección o Anular.`, "");
+    } catch (error) {
+        mostrarEstado("No se pudo conectar (¿sin conexión?). Probá de nuevo.", "error");
+    }
+}
+
 /* ---------- Inicio ---------- */
 async function cargarLogoPanel() {
     try {
@@ -1059,6 +1100,22 @@ async function cargarLogoPanel() {
     }
     const editarIdUrl = paramsUrl.get("editar");
     const anioMatrizUrl = paramsUrl.get("anio");
+    const editarMesUrl = paramsUrl.get("editarMes") === "1" && paramsUrl.get("socio");
+    if (editarMesUrl) {
+        const mesParam = paramsUrl.get("mes") || "";
+        const socioParam = paramsUrl.get("socio");
+        const hrefMatrizFb = `matriz.html${anioMatrizUrl ? `?anio=${anioMatrizUrl}` : ""}`;
+        ["volverMatriz", "volverMatrizEditar"].forEach((id) => {
+            const volver = $(id);
+            if (volver) { volver.href = hrefMatrizFb; volver.hidden = false; }
+        });
+        if (claveGlobal() && !editarIdUrl) {
+            abrirCobroDeMatrizPorSocioMes(socioParam, mesParam);
+            cobroPendienteMatriz = null;
+        } else if (!editarIdUrl) {
+            cobroPendienteMatriz = `socio:${socioParam}|${mesParam}`;
+        }
+    }
     if (editarIdUrl) {
         cobroPendienteMatriz = editarIdUrl;
         const hrefMatriz = `matriz.html${anioMatrizUrl ? `?anio=${anioMatrizUrl}` : ""}`;
